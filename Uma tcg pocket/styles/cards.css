@@ -1,0 +1,480 @@
+/* ==========================================================================
+   Cartes TCG Uma Musume — Perspective 3D, Parallaxe & Shaders Holographiques
+   ========================================================================== */
+
+.tcg-card-wrap {
+  perspective: 900px;
+  width: 100%;
+}
+
+.tcg-card {
+  --rx: 0deg;
+  --ry: 0deg;
+  --mx: 50%;
+  --my: 50%;
+  --card-accent: #0ea5e9;
+
+  position: relative;
+  width: 100%;
+  aspect-ratio: 63 / 88;
+  border-radius: 13px;
+  background: #ffffff;
+  border: 3px solid #f1f5f9;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease;
+  cursor: pointer;
+}
+
+.tcg-card:hover {
+  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.22);
+}
+
+/* Tailles */
+.tcg-card.size-lg {
+  max-width: 270px;
+  border-radius: 18px;
+  border-width: 5px;
+}
+
+.tcg-card.size-md {
+  border-radius: 13px;
+  border-width: 3px;
+}
+
+.tcg-card.size-sm {
+  border-radius: 10px;
+  border-width: 2px;
+}
+
+/* Bordures selon la rareté */
+.tcg-card.rarity-common {
+  border-color: #e2e8f0;
+}
+
+.tcg-card.rarity-rare {
+  border-color: #bae6fd;
+  background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+}
+
+.tcg-card.rarity-sr {
+  border-color: #fde047;
+  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 45%, #fef9c3 100%);
+}
+
+.tcg-card.rarity-ir {
+  border-color: transparent;
+  background:
+    linear-gradient(#ffffff, #ffffff) padding-box,
+    linear-gradient(135deg, #f472b6, #facc15, #34d399, #38bdf8, #a78bfa) border-box;
+  box-shadow: 0 10px 26px rgba(244, 114, 182, 0.28);
+}
+
+/* --- Holographic Foil Shader (★ & ★★) --- */
+.tcg-foil-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.tcg-card.rarity-sr .tcg-foil-layer {
+  opacity: 0.42;
+  background:
+    radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 50%),
+    repeating-linear-gradient(
+      115deg,
+      rgba(255, 215, 0, 0.16) 0%,
+      rgba(56, 189, 248, 0.18) 12%,
+      rgba(244, 114, 182, 0.18) 24%,
+      rgba(255, 215, 0, 0.16) 36%
+    );
+  mix-blend-mode: color-dodge;
+}
+
+.tcg-card.rarity-ir .tcg-foil-layer {
+  opacity: 0.65;
+  background:
+    radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 48%),
+    conic-gradient(
+      from 45deg at var(--mx) var(--my),
+      rgba(255, 0, 128, 0.26),
+      rgba(255, 215, 0, 0.28),
+      rgba(0, 230, 180, 0.28),
+      rgba(56, 189, 248, 0.28),
+      rgba(168, 85, 247, 0.28),
+      rgba(255, 0, 128, 0.26)
+    ),
+    radial-gradient(rgba(255, 255, 255, 0.55) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 14px 14px;
+  mix-blend-mode: color-dodge;
+  animation: holoBreath 5s ease-in-out infinite alternate;
+}
+
+.tcg-card.rarity-sr:hover .tcg-foil-layer,
+.tcg-card.rarity-ir:hover .tcg-foil-layer {
+  opacity: 0.85;
+}
+
+@keyframes holoBreath {
+  0% { filter: hue-rotate(0deg) brightness(1); }
+  100% { filter: hue-rotate(24deg) brightness(1.08); }
+}
+
+/* Specular Glare pour toutes les cartes au survol */
+.tcg-glare-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background: radial-gradient(
+    circle at var(--mx) var(--my),
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0) 58%
+  );
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.tcg-card:hover .tcg-glare-layer {
+  opacity: 1;
+}
+
+/* --- Contenu interne de la carte --- */
+.tcg-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 7px 4px;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.9);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+  z-index: 2;
+}
+
+.tcg-card-name {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--ink-900);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.size-lg .tcg-card-name {
+  font-size: 15px;
+}
+
+.tcg-card-hp {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 900;
+  color: #dc2626;
+  flex-shrink: 0;
+}
+
+.size-lg .tcg-card-hp {
+  font-size: 14px;
+}
+
+.type-dot {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 9px;
+  color: #fff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.16);
+}
+
+.size-lg .type-dot {
+  width: 21px;
+  height: 21px;
+  font-size: 12px;
+}
+
+/* Zone d'illustration */
+.tcg-art-box {
+  position: relative;
+  flex: 1.05;
+  min-height: 0;
+  margin: 4px 6px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.14);
+}
+
+.size-lg .tcg-art-box {
+  margin: 7px 10px;
+  border-radius: 12px;
+}
+
+.tcg-art-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 2;
+}
+
+.tcg-art-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.tcg-ex-tag {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 3;
+  background: linear-gradient(135deg, #f59e0b, #ec4899);
+  color: #fff;
+  font-size: 8px;
+  font-weight: 900;
+  padding: 2px 5px;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.size-lg .tcg-ex-tag {
+  font-size: 10.5px;
+  padding: 3px 8px;
+}
+
+.tcg-emblem-float {
+  position: absolute;
+  bottom: 4px;
+  right: 5px;
+  z-index: 2;
+  font-size: 16px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+}
+
+.size-lg .tcg-emblem-float {
+  font-size: 26px;
+  bottom: 8px;
+  right: 10px;
+}
+
+/* Corps attaques / description */
+.tcg-card-body {
+  padding: 3px 7px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.size-lg .tcg-card-body {
+  padding: 6px 11px 8px;
+  gap: 7px;
+}
+
+.tcg-atk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.tcg-atk-left {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.coin-flip-chip {
+  display: inline-flex;
+  align-items: center;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 999px;
+  padding: 1px 5px;
+  font-size: 7.5px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.size-lg .coin-flip-chip {
+  font-size: 10px;
+  padding: 2px 7px;
+}
+
+.tcg-atk-name {
+  font-size: 8.5px;
+  font-weight: 800;
+  color: var(--ink-900);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.size-lg .tcg-atk-name {
+  font-size: 12.5px;
+}
+
+.tcg-atk-dmg {
+  font-size: 9.5px;
+  font-weight: 900;
+  color: var(--ink-900);
+  flex-shrink: 0;
+}
+
+.size-lg .tcg-atk-dmg {
+  font-size: 14px;
+}
+
+.tcg-atk-effect {
+  font-size: 7.5px;
+  line-height: 1.25;
+  color: var(--ink-600);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.size-lg .tcg-atk-effect {
+  font-size: 11px;
+  -webkit-line-clamp: unset;
+}
+
+.tcg-support-box {
+  font-size: 8px;
+  line-height: 1.3;
+  color: #713f12;
+  background: #fef9c3;
+  border: 1px solid #fde047;
+  border-radius: 6px;
+  padding: 4px 5px;
+  font-weight: 700;
+}
+
+.size-lg .tcg-support-box {
+  font-size: 11.5px;
+  padding: 7px 9px;
+}
+
+/* Pied de carte (faiblesse, retraite, rareté) */
+.tcg-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 7px 4px;
+  font-size: 7.5px;
+  font-weight: 700;
+  color: var(--ink-600);
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+  background: rgba(248, 250, 252, 0.95);
+  z-index: 2;
+}
+
+.size-lg .tcg-card-foot {
+  padding: 5px 11px 6px;
+  font-size: 10.5px;
+}
+
+.rarity-pill {
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.rarity-pill.rarity-common { color: #64748b; }
+.rarity-pill.rarity-rare { color: #0284c7; }
+.rarity-pill.rarity-sr { color: #d97706; }
+.rarity-pill.rarity-ir {
+  background: linear-gradient(90deg, #ec4899, #f59e0b, #10b981);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Carte non possédée (Silhouette grisée) */
+.tcg-card.unowned {
+  background: linear-gradient(155deg, #e2e8f0 0%, #cbd5e1 100%);
+  border-color: #cbd5e1;
+  box-shadow: inset 0 2px 10px rgba(15, 23, 42, 0.12);
+}
+
+.tcg-unowned-inner {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #64748b;
+  padding: 8px;
+  text-align: center;
+}
+
+.tcg-silhouette-horse {
+  font-size: 28px;
+  filter: brightness(0) opacity(0.24);
+}
+
+.tcg-unowned-num {
+  font-size: 11px;
+  font-weight: 900;
+  color: #475569;
+  background: rgba(255, 255, 255, 0.65);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.tcg-unowned-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  opacity: 0.7;
+}
+
+/* Cartes complètes issues de UMA (copie) */
+.tcg-card.full-art-card {
+  border-width: 0;
+  background: #0f172a;
+}
+
+.tcg-card.full-art-card.rarity-ir {
+  border: 3px solid transparent;
+}
+
+.tcg-full-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+  display: block;
+}
+
+.tcg-full-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  text-align: center;
+  color: #fff;
+  font-weight: 800;
+  z-index: 0;
+}
+

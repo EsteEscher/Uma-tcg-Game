@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Uma Musume TCG Pocket — Tracen Academy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles/main.css" />
+  <link rel="stylesheet" href="./styles/cards.css" />
+  <link rel="stylesheet" href="./styles/pack.css" />
+  <link rel="stylesheet" href="./styles/battle.css" />
+</head>
+<body>
+  <div class="desktop-stage">
+    <div class="phone-shell" id="phone-shell">
+      <header class="app-header">
+        <div class="brand-wrap">
+          <div class="brand-crest">🐴</div>
+          <div>
+            <div class="brand-title">Uma Musume TCG</div>
+            <div class="brand-sub">Pocket Edition · Tracen</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span class="stat-pill" id="header-dex-count">📖 0/20</span>
+          <button class="icon-btn" id="btn-mute" aria-label="Son" title="Couper le son">🔊</button>
+        </div>
+      </header>
+
+      <main class="app-main" id="app-main">
+        <div id="file-protocol-warning" style="display:none;padding:20px;text-align:center;">
+          <h3>Serveur local requis</h3>
+          <p style="font-size:13px;color:#475569;line-height:1.5;">
+            Les modules ES6 ne peuvent pas se charger directement via <code>file://</code>.
+            Double-cliquez sur <strong>lancer-jeu.bat</strong> dans le dossier du projet pour démarrer automatiquement le jeu sur <code>http://localhost:8080</code>.
+          </p>
+        </div>
+      </main>
+
+      <nav class="bottom-nav" aria-label="Navigation principale">
+        <button class="nav-tab active" data-tab="boosters">
+          <span class="nav-ico">🎁</span>
+          <span>Boosters</span>
+        </button>
+        <button class="nav-tab" data-tab="collection">
+          <span class="nav-ico">📖</span>
+          <span>Collection</span>
+        </button>
+        <button class="nav-tab" data-tab="decks">
+          <span class="nav-ico">🃏</span>
+          <span>Decks</span>
+        </button>
+        <button class="nav-tab" data-tab="combat">
+          <span class="nav-ico">⚔️</span>
+          <span>Combat</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <script>
+    if (window.location.protocol === 'file:') {
+      document.getElementById('file-protocol-warning').style.display = 'block';
+    }
+  </script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

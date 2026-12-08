@@ -1,0 +1,320 @@
+/* ==========================================================================
+   Ouverture de Boosters — Sélection, Déchirage Interactif & Pile 3D
+   ========================================================================== */
+
+.pack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pack-choice-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff;
+  border: 1px solid var(--border-soft);
+  border-radius: 20px;
+  padding: 12px;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.pack-choice-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.pack-mini-foil {
+  width: 72px;
+  height: 106px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.22);
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+}
+
+.pack-mini-foil::before,
+.pack-mini-foil::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.35) 0 4px,
+    rgba(255, 255, 255, 0.1) 4px 8px
+  );
+}
+.pack-mini-foil::before { top: 0; }
+.pack-mini-foil::after { bottom: 0; }
+
+.pack-mini-emblem {
+  font-size: 28px;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.3));
+}
+
+.pack-mini-tag {
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-top: 4px;
+  background: rgba(0, 0, 0, 0.28);
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+
+.pack-choice-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.pack-choice-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pack-choice-name {
+  font-size: 14.5px;
+  font-weight: 800;
+  margin: 0;
+}
+
+.pack-badge {
+  font-size: 10px;
+  font-weight: 800;
+  background: var(--turf-100);
+  color: var(--turf-600);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.pack-choice-desc {
+  margin: 4px 0 6px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ink-600);
+}
+
+.pack-rates {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #92400e;
+  background: var(--gold-soft);
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+/* --- Scène d'ouverture du booster --- */
+.pack-stage {
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px;
+  position: relative;
+}
+
+.pack-hint {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-900);
+  background: rgba(255, 255, 255, 0.92);
+  padding: 7px 14px;
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+}
+
+.booster-wrapper {
+  width: 224px;
+  height: 340px;
+  position: relative;
+  perspective: 1000px;
+  touch-action: none;
+}
+
+.booster-top-cap {
+  position: relative;
+  height: 58px;
+  border-radius: 16px 16px 4px 4px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  border-bottom: 2px dashed rgba(255, 255, 255, 0.85);
+  box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.16);
+  transform-origin: left bottom;
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.2, 1), opacity 0.35s ease;
+  z-index: 3;
+  cursor: grab;
+}
+
+.booster-top-cap.torn {
+  transform: translate(85px, -64px) rotate(24deg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.booster-tear-track {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 18px;
+  background: rgba(0, 0, 0, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 900;
+  color: #fff;
+  letter-spacing: 0.08em;
+}
+
+.booster-tear-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: linear-gradient(90deg, rgba(253, 224, 71, 0.95), rgba(255, 255, 255, 0.98));
+  box-shadow: 0 0 14px #fde047;
+}
+
+.booster-body {
+  height: 282px;
+  border-radius: 4px 4px 18px 18px;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  border-top: none;
+  box-shadow: 0 22px 44px rgba(15, 23, 42, 0.28);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  text-align: center;
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+}
+
+.booster-body::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    120deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.35) 42%,
+    transparent 62%
+  );
+  animation: foilSweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes foilSweep {
+  0% { transform: translateX(-110%); }
+  60%, 100% { transform: translateX(130%); }
+}
+
+.booster-body.bursting {
+  animation: boosterBurst 0.45s ease forwards;
+}
+
+@keyframes boosterBurst {
+  0% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.08) translateY(8px); opacity: 0.9; }
+  100% { transform: scale(0.85) translateY(45px); opacity: 0; }
+}
+
+/* --- Pile de révélation des 5 cartes --- */
+.reveal-stack-area {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.reveal-stack {
+  position: relative;
+  width: 244px;
+  height: 342px;
+}
+
+.reveal-card-slot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.32s ease;
+}
+
+.reveal-card-slot.dismissed {
+  transform: translateX(-140%) rotate(-14deg) scale(0.86);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reveal-new-badge {
+  position: absolute;
+  top: -10px;
+  right: -6px;
+  z-index: 12;
+  background: linear-gradient(135deg, #f43f5e, #f59e0b);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 4px 10px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(244, 63, 94, 0.4);
+  animation: newBounce 0.6s ease;
+}
+
+@keyframes newBounce {
+  0% { transform: scale(0.4); }
+  65% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+.reveal-dots {
+  display: flex;
+  gap: 7px;
+}
+
+.reveal-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  transition: all 0.2s ease;
+}
+.reveal-dot.active {
+  background: var(--turf-500);
+  transform: scale(1.3);
+}
+.reveal-dot.done {
+  background: var(--gold-500);
+}
+
+.pack-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: 100%;
+}
