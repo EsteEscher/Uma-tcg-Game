@@ -5,7 +5,8 @@
  * - Supporte les lancers fixes (1, 2, 3...) et le mode séquentiel `untilTails` (jusqu'à Pile)
  */
 
-import { soundEngine } from '../engine/audio.js';
+((ns) => {
+  const { soundEngine } = ns;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -44,7 +45,7 @@ function createCoinMarkup() {
  * @param {number} opts.count - Nombre de pièces si mode === 'fixed'
  * @returns {Promise<boolean[]>} Tableau des résultats (true = FACE, false = PILE)
  */
-export async function launchCoinFlip({ title, subtitle = '', mode = 'fixed', count = 1 }) {
+async function launchCoinFlip({ title, subtitle = '', mode = 'fixed', count = 1 }) {
   const host = document.querySelector('.phone-shell') || document.body;
 
   const backdrop = document.createElement('div');
@@ -178,3 +179,6 @@ export async function launchCoinFlip({ title, subtitle = '', mode = 'fixed', cou
   backdrop.remove();
   return results;
 }
+
+  Object.assign(ns, { launchCoinFlip });
+})(window.UmaTCG = window.UmaTCG || {});

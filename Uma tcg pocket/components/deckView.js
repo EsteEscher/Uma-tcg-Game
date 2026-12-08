@@ -5,12 +5,10 @@
  * - Recherche rapide · Système 100 % Lancer de Pièce (Zéro Énergie)
  */
 
-import { CARDS, CARD_BY_ID, TYPE_META } from '../data/cards.js';
-import { soundEngine } from '../engine/audio.js';
-import { storage } from '../engine/storage.js';
-import { createCardElement, openCardModal } from './cardRenderer.js';
+((ns) => {
+  const { CARDS, CARD_BY_ID, TYPE_META, soundEngine, storage, createCardElement, openCardModal } = ns;
 
-export class DeckView {
+  class DeckView {
   constructor(container, { onToast, onGoBattle }) {
     this.container = container;
     this.onToast = onToast;
@@ -228,3 +226,6 @@ export class DeckView {
     });
   }
 }
+
+  Object.assign(ns, { DeckView });
+})(window.UmaTCG = window.UmaTCG || {});

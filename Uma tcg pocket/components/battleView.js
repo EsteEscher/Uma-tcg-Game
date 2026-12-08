@@ -5,18 +5,27 @@
  * - Historique clair des lancers de pièce et IA séquencée
  */
 
-import { CARD_BY_ID, RARITY_META, RETREAT_RULES, RIVAL_DECKS, TYPE_META } from '../data/cards.js';
-import { soundEngine } from '../engine/audio.js';
-import { BattleEngine } from '../engine/battle.js';
-import { storage } from '../engine/storage.js';
-import { formatAttackFlipBadge, formatAttackPowerLabel, openCardModal } from './cardRenderer.js';
-import { launchCoinFlip } from './coinFlip.js';
+((ns) => {
+  const {
+    CARD_BY_ID,
+    RARITY_META,
+    RETREAT_RULES,
+    RIVAL_DECKS,
+    TYPE_META,
+    soundEngine,
+    BattleEngine,
+    storage,
+    formatAttackFlipBadge,
+    formatAttackPowerLabel,
+    openCardModal,
+    launchCoinFlip,
+  } = ns;
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
 
-export class BattleView {
+  class BattleView {
   constructor(container, { onToast, onGoDeck, onGoPacks }) {
     this.container = container;
     this.onToast = onToast;
@@ -791,3 +800,6 @@ export class BattleView {
     });
   }
 }
+
+  Object.assign(ns, { BattleView });
+})(window.UmaTCG = window.UmaTCG || {});

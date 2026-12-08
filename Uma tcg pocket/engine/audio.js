@@ -3,6 +3,7 @@
  * Génère les effets pour les boosters, cartes rares, lancer de pièce, attaques, soins et K.O.
  */
 
+((ns) => {
 class SoundEngine {
   constructor() {
     this.ctx = null;
@@ -195,4 +196,5 @@ class SoundEngine {
   }
 }
 
-export const soundEngine = new SoundEngine();
+  ns.soundEngine = new SoundEngine();
+})(window.UmaTCG = window.UmaTCG || {});

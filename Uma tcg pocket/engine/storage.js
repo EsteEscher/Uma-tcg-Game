@@ -5,12 +5,13 @@
  * - Statistiques et préférences audio
  */
 
-import {
-  CARDS,
-  CARD_BY_ID,
-  DEFAULT_STARTER_DECK,
-  STARTER_COLLECTION,
-} from '../data/cards.js';
+((ns) => {
+  const {
+    CARDS,
+    CARD_BY_ID,
+    DEFAULT_STARTER_DECK,
+    STARTER_COLLECTION,
+  } = ns;
 
 const STORAGE_KEY = 'uma_tcg_pocket_save_v2';
 
@@ -220,4 +221,5 @@ class StorageEngine {
   }
 }
 
-export const storage = new StorageEngine();
+  ns.storage = new StorageEngine();
+})(window.UmaTCG = window.UmaTCG || {});

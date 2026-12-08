@@ -6,7 +6,8 @@
  * - IA intelligente évaluant les probabilités de succès des attaques & retraites
  */
 
-import { CARD_BY_ID, RARITY_META, RETREAT_RULES, RIVAL_DECKS } from '../data/cards.js';
+((ns) => {
+  const { CARD_BY_ID, RARITY_META, RETREAT_RULES, RIVAL_DECKS } = ns;
 
 let instanceCounter = 1;
 
@@ -46,7 +47,7 @@ function drawOpeningHand(deckIds) {
 /**
  * Calcule la probabilité de réussite et les dégâts espérés d'une attaque pour l'IA
  */
-export function evaluateAttackOdds(atk, defender, attackerType) {
+function evaluateAttackOdds(atk, defender, attackerType) {
   const weakBonus = defender && defender.card.weakness === attackerType ? 20 : 0;
   const defHp = defender ? defender.hp : 100;
 
@@ -81,7 +82,7 @@ export function evaluateAttackOdds(atk, defender, attackerType) {
   return { expectedDmg: expDmg, successProb, koChance };
 }
 
-export class BattleEngine {
+class BattleEngine {
   constructor(playerDeckIds, rivalIndex = null) {
     const rival =
       rivalIndex !== null
@@ -694,3 +695,6 @@ export class BattleEngine {
     return bestIdx;
   }
 }
+
+  Object.assign(ns, { evaluateAttackOdds, BattleEngine });
+})(window.UmaTCG = window.UmaTCG || {});

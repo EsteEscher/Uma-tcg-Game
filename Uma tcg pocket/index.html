@@ -24,19 +24,20 @@
           </div>
         </div>
         <div class="header-actions">
-          <span class="stat-pill" id="header-dex-count">📖 0/20</span>
+          <span class="stat-pill" id="header-dex-count">📖 0/534</span>
           <button class="icon-btn" id="btn-mute" aria-label="Son" title="Couper le son">🔊</button>
         </div>
       </header>
 
       <main class="app-main" id="app-main">
-        <div id="file-protocol-warning" style="display:none;padding:20px;text-align:center;">
-          <h3>Serveur local requis</h3>
-          <p style="font-size:13px;color:#475569;line-height:1.5;">
-            Les modules ES6 ne peuvent pas se charger directement via <code>file://</code>.
-            Double-cliquez sur <strong>lancer-jeu.bat</strong> dans le dossier du projet pour démarrer automatiquement le jeu sur <code>http://localhost:8080</code>.
-          </p>
-        </div>
+        <noscript>
+          <div style="padding:20px;text-align:center;">
+            <h3>JavaScript requis</h3>
+            <p style="font-size:13px;color:#475569;line-height:1.5;">
+              Activez JavaScript dans votre navigateur pour jouer à Uma Musume TCG Pocket.
+            </p>
+          </div>
+        </noscript>
       </main>
 
       <nav class="bottom-nav" aria-label="Navigation principale">
@@ -60,11 +61,18 @@
     </div>
   </div>
 
-  <script>
-    if (window.location.protocol === 'file:') {
-      document.getElementById('file-protocol-warning').style.display = 'block';
-    }
-  </script>
-  <script type="module" src="./app.js"></script>
+  <script defer src="./data/cardsCatalog.js"></script>
+  <script defer src="./data/cards.js"></script>
+  <script defer src="./data/packs.js"></script>
+  <script defer src="./engine/audio.js"></script>
+  <script defer src="./engine/storage.js"></script>
+  <script defer src="./engine/battle.js"></script>
+  <script defer src="./components/cardRenderer.js"></script>
+  <script defer src="./components/coinFlip.js"></script>
+  <script defer src="./components/packView.js"></script>
+  <script defer src="./components/collectionView.js"></script>
+  <script defer src="./components/deckView.js"></script>
+  <script defer src="./components/battleView.js"></script>
+  <script defer src="./app.js"></script>
 </body>
 </html>

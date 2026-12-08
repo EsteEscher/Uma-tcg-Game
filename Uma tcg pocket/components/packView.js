@@ -5,12 +5,10 @@
  * - Pile de 5 cartes avec parallaxe 3D, shaders holographiques (★ / ★★) et sauvegarde auto localStorage
  */
 
-import { PACKS, rollBoosterPack } from '../data/packs.js';
-import { soundEngine } from '../engine/audio.js';
-import { storage } from '../engine/storage.js';
-import { createCardElement, openCardModal } from './cardRenderer.js';
+((ns) => {
+  const { PACKS, rollBoosterPack, soundEngine, storage, createCardElement, openCardModal } = ns;
 
-export class PackView {
+  class PackView {
   constructor(container, { onToast, onCollectionChange }) {
     this.container = container;
     this.onToast = onToast;
@@ -372,3 +370,6 @@ export class PackView {
     this.container.appendChild(wrap);
   }
 }
+
+  Object.assign(ns, { PackView });
+})(window.UmaTCG = window.UmaTCG || {});

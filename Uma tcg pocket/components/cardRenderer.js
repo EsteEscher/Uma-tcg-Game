@@ -6,15 +6,15 @@
  * - Modal d'inspection détaillée avec stats de combat
  */
 
-import { RARITY_META, RETREAT_RULES, TYPE_META } from '../data/cards.js';
-import { soundEngine } from '../engine/audio.js';
+((ns) => {
+  const { RARITY_META, RETREAT_RULES, TYPE_META, soundEngine } = ns;
 
-export function formatAttackFlipBadge(atk) {
+  function formatAttackFlipBadge(atk) {
   if (atk.flipsCount === 'untilTails') return '🪙 ∞';
   return `🪙 ×${atk.flipsCount || 1}`;
 }
 
-export function formatAttackPowerLabel(atk) {
+function formatAttackPowerLabel(atk) {
   if (atk.flipsCount === 'untilTails') return `${atk.damagePerHeads}×`;
   if ((atk.requiredHeads || 0) === 0) return `${atk.damagePerHeads}×`;
   return `${atk.baseDamage}`;
@@ -60,7 +60,7 @@ function buildPlaceholderSvg(card) {
     </svg>`;
 }
 
-export function attach3DTilt(cardEl) {
+function attach3DTilt(cardEl) {
   const maxTilt = 14;
 
   const updateTilt = (clientX, clientY) => {
@@ -91,7 +91,7 @@ export function attach3DTilt(cardEl) {
   cardEl.addEventListener('pointercancel', resetTilt);
 }
 
-export function createCardElement(card, options = {}) {
+function createCardElement(card, options = {}) {
   const { size = 'md', unowned = false, tilt = true, onClick = null } = options;
 
   const wrap = document.createElement('div');
@@ -203,7 +203,7 @@ export function createCardElement(card, options = {}) {
   return wrap;
 }
 
-export function openCardModal(card, ownedCount = 0) {
+function openCardModal(card, ownedCount = 0) {
   soundEngine.playSoftPop();
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
@@ -271,3 +271,12 @@ export function openCardModal(card, ownedCount = 0) {
   const host = document.querySelector('.phone-shell') || document.body;
   host.appendChild(backdrop);
 }
+
+  Object.assign(ns, {
+    formatAttackFlipBadge,
+    formatAttackPowerLabel,
+    attach3DTilt,
+    createCardElement,
+    openCardModal,
+  });
+})(window.UmaTCG = window.UmaTCG || {});

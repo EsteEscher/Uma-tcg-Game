@@ -4,13 +4,8 @@
  * et synchronise l'en-tête avec la sauvegarde localStorage.
  */
 
-import { CARDS } from './data/cards.js';
-import { soundEngine } from './engine/audio.js';
-import { storage } from './engine/storage.js';
-import { PackView } from './components/packView.js';
-import { CollectionView } from './components/collectionView.js';
-import { DeckView } from './components/deckView.js';
-import { BattleView } from './components/battleView.js';
+((ns) => {
+  const { CARDS, soundEngine, storage, PackView, CollectionView, DeckView, BattleView } = ns;
 
 const mainEl = document.getElementById('app-main');
 const shellEl = document.getElementById('phone-shell');
@@ -101,3 +96,4 @@ if (muteBtn) {
 storage.subscribe(updateHeader);
 updateHeader();
 switchTab('boosters');
+})(window.UmaTCG = window.UmaTCG || {});

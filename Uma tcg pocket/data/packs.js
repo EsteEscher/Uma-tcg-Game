@@ -3,9 +3,10 @@
  * Tirage sur l'ensemble des 534 cartes de l'extension Tracen Academy !
  */
 
-import { CARDS, CARD_BY_ID } from './cards.js';
+((ns) => {
+  const { CARDS, CARD_BY_ID } = ns;
 
-export const PACKS = [
+  const PACKS = [
   {
     id: 'pack-tracen',
     name: 'Pack Tracen Academy',
@@ -76,7 +77,7 @@ function pickCardOfRarity(rarity, pack) {
 /**
  * Tire 5 cartes pour le booster choisi avec progression dramatique (carte 5 = vedette).
  */
-export function rollBoosterPack(packId) {
+function rollBoosterPack(packId) {
   const pack = PACKS.find((p) => p.id === packId) || PACKS[0];
 
   // Chance de "God Pack" très rare (1%) pour le frisson TCG Pocket
@@ -135,3 +136,6 @@ export function rollBoosterPack(packId) {
     pickCardOfRarity(pickWeighted(slot5Table), pack),
   ];
 }
+
+  Object.assign(ns, { PACKS, rollBoosterPack });
+})(window.UmaTCG = window.UmaTCG || {});

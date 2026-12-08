@@ -5,14 +5,12 @@
  * - Affichage progressif par tranches de 60 cartes pour une fluidité optimale
  */
 
-import { CARDS, RARITY_META, TYPE_META } from '../data/cards.js';
-import { soundEngine } from '../engine/audio.js';
-import { storage } from '../engine/storage.js';
-import { createCardElement, openCardModal } from './cardRenderer.js';
+((ns) => {
+  const { CARDS, RARITY_META, TYPE_META, soundEngine, storage, createCardElement, openCardModal } = ns;
 
-const PAGE_SIZE = 60;
+  const PAGE_SIZE = 60;
 
-export class CollectionView {
+  class CollectionView {
   constructor(container) {
     this.container = container;
     this.typeFilter = 'Tous';
@@ -204,3 +202,6 @@ export class CollectionView {
     }
   }
 }
+
+  Object.assign(ns, { CollectionView });
+})(window.UmaTCG = window.UmaTCG || {});

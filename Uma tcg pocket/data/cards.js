@@ -5,9 +5,10 @@
  * - Retraite pilotée par `retreatDifficulty` ('Facile' | 'Normale' | 'Difficile')
  */
 
-import { RAW_CATALOG } from './cardsCatalog.js';
+((ns) => {
+  const { RAW_CATALOG } = ns;
 
-export const TYPES = {
+  const TYPES = {
   VITESSE: 'Vitesse',
   ENDURANCE: 'Endurance',
   PUISSANCE: 'Puissance',
@@ -16,7 +17,7 @@ export const TYPES = {
   SUPPORT: 'Support',
 };
 
-export const TYPE_META = {
+const TYPE_META = {
   Vitesse: {
     label: 'Vitesse',
     short: 'VIT',
@@ -67,7 +68,7 @@ export const TYPE_META = {
   },
 };
 
-export const RARITY_META = {
+const RARITY_META = {
   Common: {
     label: 'Common (R)',
     symbol: '♦',
@@ -98,7 +99,7 @@ export const RARITY_META = {
   },
 };
 
-export const RETREAT_RULES = {
+const RETREAT_RULES = {
   Facile: {
     label: 'Facile',
     flipsCount: 1,
@@ -495,11 +496,11 @@ function buildCardFromCatalog(raw) {
   };
 }
 
-export const CARDS = RAW_CATALOG.map(buildCardFromCatalog);
+const CARDS = RAW_CATALOG.map(buildCardFromCatalog);
 
-export const CARD_BY_ID = Object.fromEntries(CARDS.map((c) => [c.id, c]));
+const CARD_BY_ID = Object.fromEntries(CARDS.map((c) => [c.id, c]));
 
-export const DEFAULT_STARTER_DECK = [
+const DEFAULT_STARTER_DECK = [
   'uma-10001', 'uma-10001', // Special Week R x2
   'uma-10002', 'uma-10002', // Silence Suzuka R x2
   'uma-10003', 'uma-10003', // Tokai Teio R x2
@@ -513,7 +514,7 @@ export const DEFAULT_STARTER_DECK = [
   'uma-10022', 'uma-10022', // Aoi Kiryuin R x2
 ];
 
-export const STARTER_COLLECTION = {
+const STARTER_COLLECTION = {
   'uma-10001': 2,
   'uma-10002': 2,
   'uma-10003': 2,
@@ -527,7 +528,7 @@ export const STARTER_COLLECTION = {
   'uma-10022': 2,
 };
 
-export const RIVAL_DECKS = [
+const RIVAL_DECKS = [
   {
     id: 'rival-spica',
     name: 'Écurie Spica (IA)',
@@ -565,3 +566,16 @@ export const RIVAL_DECKS = [
     ],
   },
 ];
+
+  Object.assign(ns, {
+    TYPES,
+    TYPE_META,
+    RARITY_META,
+    RETREAT_RULES,
+    CARDS,
+    CARD_BY_ID,
+    DEFAULT_STARTER_DECK,
+    STARTER_COLLECTION,
+    RIVAL_DECKS,
+  });
+})(window.UmaTCG = window.UmaTCG || {});
