@@ -30,12 +30,13 @@
   cursor: pointer;
 }
 
-.tcg-card:hover {
-  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.22);
+.tcg-card-wrap:hover .tcg-card:not(.unowned) {
+  box-shadow: 0 16px 32px rgba(15, 23, 42, 0.24);
 }
 
 /* Tailles */
 .tcg-card.size-lg {
+  width: min(260px, 72vw);
   max-width: 270px;
   border-radius: 18px;
   border-width: 5px;

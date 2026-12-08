@@ -24,6 +24,7 @@
           </div>
         </div>
         <div class="header-actions">
+          <span class="stat-pill desktop-only-pill" id="header-wins-pill">🏆 0 V</span>
           <span class="stat-pill" id="header-dex-count">📖 0/534</span>
           <button class="icon-btn" id="btn-mute" aria-label="Son" title="Couper le son">🔊</button>
         </div>
@@ -41,22 +42,43 @@
       </main>
 
       <nav class="bottom-nav" aria-label="Navigation principale">
-        <button class="nav-tab active" data-tab="boosters">
-          <span class="nav-ico">🎁</span>
-          <span>Boosters</span>
-        </button>
-        <button class="nav-tab" data-tab="collection">
-          <span class="nav-ico">📖</span>
-          <span>Collection</span>
-        </button>
-        <button class="nav-tab" data-tab="decks">
-          <span class="nav-ico">🃏</span>
-          <span>Decks</span>
-        </button>
-        <button class="nav-tab" data-tab="combat">
-          <span class="nav-ico">⚔️</span>
-          <span>Combat</span>
-        </button>
+        <div class="nav-items-group">
+          <button class="nav-tab active" data-tab="boosters">
+            <span class="nav-ico">🎁</span>
+            <span class="nav-label">Boosters</span>
+          </button>
+          <button class="nav-tab" data-tab="collection">
+            <span class="nav-ico">📖</span>
+            <span class="nav-label">Collection</span>
+          </button>
+          <button class="nav-tab" data-tab="decks">
+            <span class="nav-ico">🃏</span>
+            <span class="nav-label">Decks</span>
+          </button>
+          <button class="nav-tab" data-tab="combat">
+            <span class="nav-ico">⚔️</span>
+            <span class="nav-label">Combat</span>
+          </button>
+        </div>
+
+        <div class="sidebar-trainer-card" aria-hidden="true">
+          <div class="trainer-card-head">
+            <span class="trainer-badge">TRACEN PRO</span>
+            <span class="trainer-dot"></span>
+          </div>
+          <div class="trainer-stat-row">
+            <span>Deck actif</span>
+            <strong id="sidebar-deck-status">20/20</strong>
+          </div>
+          <div class="trainer-stat-row">
+            <span>Boosters</span>
+            <strong id="sidebar-packs-count">0</strong>
+          </div>
+          <div class="trainer-stat-row">
+            <span>Victoires</span>
+            <strong id="sidebar-wins-count">0</strong>
+          </div>
+        </div>
       </nav>
     </div>
   </div>

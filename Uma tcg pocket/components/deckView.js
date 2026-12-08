@@ -96,7 +96,16 @@
       <button class="btn btn-ghost btn-sm" id="btn-clear-deck">🗑️ Vider</button>
     `;
     summary.appendChild(tools);
-    wrap.appendChild(summary);
+
+    const layout = document.createElement('div');
+    layout.className = 'deckbuilder-layout';
+
+    const sidebarCol = document.createElement('div');
+    sidebarCol.className = 'deck-sidebar-col';
+    sidebarCol.appendChild(summary);
+
+    const catalogCol = document.createElement('div');
+    catalogCol.className = 'deck-catalog-col';
 
     // Recherche rapide
     const searchRow = document.createElement('div');
@@ -111,7 +120,7 @@
       this._renderOwnedGrid(grid, deck, deckCounts);
     });
     searchRow.appendChild(searchInput);
-    wrap.appendChild(searchRow);
+    catalogCol.appendChild(searchRow);
 
     // Filtres Type
     const pills = document.createElement('div');
@@ -127,13 +136,17 @@
       });
       pills.appendChild(btn);
     });
-    wrap.appendChild(pills);
+    catalogCol.appendChild(pills);
 
     const grid = document.createElement('div');
     grid.className = 'collection-grid';
     this._renderOwnedGrid(grid, deck, deckCounts);
 
-    wrap.appendChild(grid);
+    catalogCol.appendChild(grid);
+
+    layout.appendChild(sidebarCol);
+    layout.appendChild(catalogCol);
+    wrap.appendChild(layout);
     this.container.appendChild(wrap);
 
     wrap.querySelector('#deck-go-battle')?.addEventListener('click', () => {

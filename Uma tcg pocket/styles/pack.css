@@ -12,18 +12,19 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  background: #fff;
-  border: 1px solid var(--border-soft);
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  border: 1.5px solid var(--border-soft);
   border-radius: 20px;
-  padding: 12px;
+  padding: 13px;
   box-shadow: var(--shadow-sm);
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 .pack-choice-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   box-shadow: var(--shadow-md);
+  border-color: rgba(14, 165, 233, 0.35);
 }
 
 .pack-mini-foil {
@@ -317,4 +318,81 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   width: 100%;
+}
+
+@media (min-width: 860px) {
+  .pack-list:not(.rival-list) {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .pack-list:not(.rival-list) .pack-choice-card {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 22px 16px 18px;
+    gap: 14px;
+  }
+
+  .pack-list:not(.rival-list) .pack-mini-foil {
+    width: 120px;
+    height: 176px;
+    border-radius: 16px;
+    border-width: 3px;
+    box-shadow: 0 14px 28px rgba(15, 23, 42, 0.24);
+    transition: transform 0.22s ease;
+  }
+
+  .pack-list:not(.rival-list) .pack-choice-card:hover .pack-mini-foil {
+    transform: translateY(-4px) rotate(-2deg) scale(1.03);
+  }
+
+  .pack-list:not(.rival-list) .pack-mini-emblem {
+    font-size: 42px;
+  }
+
+  .pack-list:not(.rival-list) .pack-choice-head {
+    justify-content: center;
+  }
+
+  .pack-list:not(.rival-list) .pack-choice-name {
+    font-size: 16px;
+  }
+
+  .pack-list:not(.rival-list) .pack-choice-desc {
+    font-size: 12px;
+    margin: 6px 0 10px;
+  }
+
+  .pack-list.rival-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+
+  .pack-stage {
+    min-height: 580px;
+    background: radial-gradient(circle at 50% 45%, rgba(14, 165, 233, 0.09) 0%, transparent 55%);
+    border-radius: 24px;
+  }
+
+  .booster-wrapper {
+    width: 248px;
+    height: 374px;
+  }
+
+  .booster-body {
+    height: 316px;
+  }
+
+  .reveal-stack {
+    width: 264px;
+    height: 368px;
+  }
+
+  .pack-summary-grid {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 14px;
+  }
 }

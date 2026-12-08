@@ -92,7 +92,7 @@
     wrap.appendChild(rivalsTitle);
 
     const list = document.createElement('div');
-    list.className = 'pack-list';
+    list.className = 'pack-list rival-list';
 
     RIVAL_DECKS.forEach((rival, idx) => {
       const card = document.createElement('div');
@@ -298,26 +298,36 @@
         ? eng.getRetreatRule('player')
         : RETREAT_RULES[card.retreatDifficulty || 'Normale'];
 
+    const thumbSrc = card.thumbPath || card.imagePath || '';
+    const thumbHtml = thumbSrc
+      ? `<img class="board-unit-thumb ${isActive ? 'is-active' : 'is-bench'}" src="${thumbSrc}" alt="${card.name}" loading="lazy" />`
+      : '';
+
     slot.innerHTML = `
       ${unit.paralyzed ? `<span class="unit-status-badge">⚡ PARALYSÉE</span>` : ''}
-      <div class="unit-top">
-        <div style="display:flex;align-items:center;gap:3px;min-width:0;">
-          <span class="type-dot" style="background:${tMeta.color};width:13px;height:13px;font-size:8px;">${tMeta.icon}</span>
-          <span class="unit-name">${card.name}${rMeta.isEx ? ' <span style="color:#d97706;">EX</span>' : ''}</span>
+      <div class="board-unit-layout">
+        ${thumbHtml}
+        <div class="board-unit-meta">
+          <div class="unit-top">
+            <div style="display:flex;align-items:center;gap:3px;min-width:0;">
+              <span class="type-dot" style="background:${tMeta.color};width:13px;height:13px;font-size:8px;flex-shrink:0;">${tMeta.icon}</span>
+              <span class="unit-name">${card.name}${rMeta.isEx ? ' <span style="color:#d97706;">EX</span>' : ''}</span>
+            </div>
+            <span class="unit-hp-num">${unit.hp}/${unit.maxHp}</span>
+          </div>
+          <div class="hp-bar-track">
+            <div class="hp-bar-fill ${hpPct <= 35 ? 'low' : ''}" style="width:${hpPct}%"></div>
+          </div>
+          ${
+            isActive
+              ? `<div style="display:flex;justify-content:space-between;align-items:center;font-size:8.5px;color:#64748b;font-weight:700;margin-top:2px;gap:4px;">
+                   <span>Faib: ${weakMeta ? weakMeta.icon + ' +20' : '—'}</span>
+                   <span style="color:${retreatRule.badgeColor};background:${retreatRule.badgeBg};padding:1px 5px;border-radius:99px;">Ret: ${retreatRule.label}</span>
+                 </div>`
+              : `<div style="font-size:8px;color:#64748b;font-weight:700;">Ret: ${retreatRule.label}</div>`
+          }
         </div>
-        <span class="unit-hp-num">${unit.hp}/${unit.maxHp}</span>
       </div>
-      <div class="hp-bar-track">
-        <div class="hp-bar-fill ${hpPct <= 35 ? 'low' : ''}" style="width:${hpPct}%"></div>
-      </div>
-      ${
-        isActive
-          ? `<div style="display:flex;justify-content:space-between;align-items:center;font-size:8.5px;color:#64748b;font-weight:700;margin-top:2px;">
-               <span>Faib: ${weakMeta ? weakMeta.icon + ' +20' : '—'}</span>
-               <span style="color:${retreatRule.badgeColor};background:${retreatRule.badgeBg};padding:1px 5px;border-radius:99px;">Ret: ${retreatRule.label}</span>
-             </div>`
-          : `<div style="font-size:8px;color:#64748b;font-weight:700;">Ret: ${retreatRule.label}</div>`
-      }
     `;
 
     slot.addEventListener('click', async () => {
@@ -494,16 +504,22 @@
 
       const pill = document.createElement('div');
       pill.className = `hand-card-pill ${isSup ? 'is-support' : ''}`;
+      const thumbSrc = card.thumbPath || card.imagePath || '';
       pill.innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:800;">
-          <span>${tMeta.icon}</span>
-          <span style="color:${isSup ? '#a16207' : '#dc2626'}">${isSup ? 'SUP' : `${card.hp} PV`}</span>
-        </div>
-        <div style="font-size:10.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-          ${card.name}
-        </div>
-        <div style="font-size:8.5px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-          ${isSup ? card.supportEffect : card.attacks[0]?.name || ''}
+        <div class="hand-pill-row">
+          ${thumbSrc ? `<img class="hand-card-thumb" src="${thumbSrc}" alt="${card.name}" loading="lazy" />` : ''}
+          <div class="hand-pill-info">
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:9.5px;font-weight:800;gap:3px;">
+              <span>${tMeta.icon}</span>
+              <span style="color:${isSup ? '#a16207' : '#dc2626'}">${isSup ? 'SUP' : `${card.hp} PV`}</span>
+            </div>
+            <div style="font-size:10px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              ${card.name}
+            </div>
+            <div style="font-size:8px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              ${isSup ? card.supportEffect : card.attacks[0]?.name || ''}
+            </div>
+          </div>
         </div>
       `;
 

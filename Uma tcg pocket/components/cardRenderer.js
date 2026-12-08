@@ -209,11 +209,15 @@ function openCardModal(card, ownedCount = 0) {
   backdrop.className = 'modal-backdrop';
 
   const modal = document.createElement('div');
-  modal.className = 'modal-card';
+  modal.className = 'modal-card is-card-inspect';
+
+  const layout = document.createElement('div');
+  layout.className = 'card-inspect-modal';
 
   const cardNode = createCardElement(card, { size: 'lg', tilt: true });
   cardNode.style.display = 'flex';
   cardNode.style.justifyContent = 'center';
+  cardNode.style.flexShrink = '0';
 
   const rarityMeta = RARITY_META[card.rarity] || RARITY_META.Common;
   const typeMeta = TYPE_META[card.type] || TYPE_META.Vitesse;
@@ -239,14 +243,16 @@ function openCardModal(card, ownedCount = 0) {
        </div>`;
 
   const info = document.createElement('div');
-  info.style.width = '100%';
-  info.style.textAlign = 'center';
+  info.className = 'card-inspect-details';
   info.innerHTML = `
-    <div style="font-size:12px;font-weight:800;color:${typeMeta.color};margin-bottom:6px;">
+    <div style="font-size:13px;font-weight:900;color:${typeMeta.color};">
       ${typeMeta.icon} ${typeMeta.label} · ${rarityMeta.label} (${rarityMeta.symbol}) · #${card.number}
     </div>
+    <div style="font-size:19px;font-weight:900;color:var(--ink-900);margin-top:-4px;">
+      ${card.name}
+    </div>
     ${combatStatsHtml}
-    <div style="margin-top:7px;font-size:11px;font-weight:700;color:#64748b;background:#f1f5f9;padding:5px 10px;border-radius:10px;">
+    <div style="font-size:11.5px;font-weight:700;color:#475569;background:#f1f5f9;padding:7px 11px;border-radius:10px;width:100%;">
       Possédée : <strong>×${ownedCount}</strong>${rarityMeta.isEx ? ' · <strong style="color:#d97706;">Carte EX (2 Pts)</strong>' : ''}
     </div>
   `;
@@ -263,9 +269,10 @@ function openCardModal(card, ownedCount = 0) {
     if (e.target === backdrop) backdrop.remove();
   });
 
-  modal.appendChild(cardNode);
-  modal.appendChild(info);
-  modal.appendChild(closeBtn);
+  info.appendChild(closeBtn);
+  layout.appendChild(cardNode);
+  layout.appendChild(info);
+  modal.appendChild(layout);
   backdrop.appendChild(modal);
 
   const host = document.querySelector('.phone-shell') || document.body;
