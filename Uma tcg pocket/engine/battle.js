@@ -28,6 +28,11 @@ function createUmaInstance(cardId) {
     hp: card.hp,
     maxHp: card.hp,
     paralyzed: false,
+    asleep: false,
+    confused: false,
+    attackLocked: false,
+    enteredActiveTurn: 0,
+    talentBlocked: false,
   };
 }
 
@@ -49,37 +54,35 @@ function drawOpeningHand(deckIds) {
  */
 function evaluateAttackOdds(atk, defender, attackerType) {
   const weakBonus = defender && defender.card.weakness === attackerType ? 20 : 0;
-  const defHp = defender ? defender.hp : 100;
+  const defHp = defender ? defender.hp : 120;
 
   if (atk.flipsCount === 'untilTails') {
-    // Espérance de Face consécutives = 1.0 (50% * 1 + 25% * 2 + ...)
     const expDmg = atk.damagePerHeads * 1.0 + weakBonus * 0.5;
     const koChance = defHp <= atk.damagePerHeads + weakBonus ? 0.5 : 0.25;
     return { expectedDmg: expDmg, successProb: 0.5, koChance };
   }
 
   const n = atk.flipsCount || 1;
-  if (atk.requiredHeads === 0) {
-    // Chaque Face ajoute damagePerHeads
-    const expHeads = n * 0.5;
-    const expDmg = atk.baseDamage + expHeads * atk.damagePerHeads + weakBonus * (1 - Math.pow(0.5, n));
-    const koChance = atk.damagePerHeads > 0 && defHp <= atk.damagePerHeads + weakBonus ? 1 - Math.pow(0.5, n) : 0.35;
-    return { expectedDmg: expDmg, successProb: 1 - Math.pow(0.5, n), koChance };
+  const allTailsProb = Math.pow(0.5, n);
+  const allHeadsProb = Math.pow(0.5, n);
+
+  if (atk.failOnAllTails) {
+    const successProb = 1 - allTailsProb;
+    const avgHeadsGivenSuccess = (n * 0.5) / successProb;
+    const avgDmgGivenSuccess =
+      (atk.baseDamage || 0) +
+      avgHeadsGivenSuccess * (atk.damagePerHeads || 0) +
+      (allHeadsProb / successProb) * (atk.bonusOnAllHeads || 0) +
+      weakBonus;
+    const expDmg = successProb * avgDmgGivenSuccess;
+    const koChance = (atk.baseDamage || 0) + weakBonus >= defHp ? successProb : 0.2;
+    return { expectedDmg: expDmg, successProb, koChance };
   }
 
-  // Seuil requis (ex: 1 sur 1, ou 2 sur 2)
-  let successProb = 0.5;
-  if (n === 1 && atk.requiredHeads === 1) successProb = 0.5;
-  else if (n === 2 && atk.requiredHeads === 2) successProb = 0.25;
-  else if (n === 2 && atk.requiredHeads === 1) successProb = 0.75;
-  else if (n === 3 && atk.requiredHeads === 2) successProb = 0.5;
-
-  const successDmg = atk.baseDamage + weakBonus;
-  const failDmg = atk.onTailsEffect?.damage ? atk.onTailsEffect.damage + weakBonus : 0;
-  const expDmg = successProb * successDmg + (1 - successProb) * failDmg;
-  const koChance = successDmg >= defHp ? successProb : failDmg >= defHp ? 1 : 0;
-
-  return { expectedDmg: expDmg, successProb, koChance };
+  // Attaque 1 : baseDamage garanti + bonus sur Face
+  const expDmg = (atk.baseDamage || 0) + n * 0.5 * (atk.damagePerHeads || 0) + weakBonus;
+  const koChance = (atk.baseDamage || 0) + weakBonus >= defHp ? 1.0 : 0.25;
+  return { expectedDmg: expDmg, successProb: 1.0, koChance };
 }
 
 class BattleEngine {
@@ -116,6 +119,7 @@ class BattleEngine {
       active: null,
       bench: [],
       supportPlayedThisTurn: false,
+      trainerBlockedThisTurn: false,
       retreatAttemptedThisTurn: false,
       easyRetreatThisTurn: false,
       damageBuff: 0,
@@ -253,6 +257,9 @@ class BattleEngine {
     if (side.supportPlayedThisTurn) {
       return { ok: false, reason: 'Une seule carte Support par tour.' };
     }
+    if (side.trainerBlockedThisTurn) {
+      return { ok: false, reason: 'Les cartes Trainer sont bloquées ce tour-ci !' };
+    }
     const cardId = side.hand[handIndex];
     const card = CARD_BY_ID[cardId];
     if (!card || card.type !== 'Support') {
@@ -263,7 +270,8 @@ class BattleEngine {
     side.discard.push(cardId);
     side.supportPlayedThisTurn = true;
 
-    const action = card.supportAction;
+    const opp = this.getOpponent(who);
+    const action = card.supportAction || { kind: 'drawFixed', count: 2 };
     if (action.kind === 'coinDraw') {
       const isHeads = coinResults.length ? Boolean(coinResults[0]) : Math.random() < 0.5;
       const count = isHeads ? action.headsCount : action.tailsCount;
@@ -271,14 +279,25 @@ class BattleEngine {
       this.log(
         `🪙 ${card.name} (${isHeads ? 'FACE' : 'PILE'}) : ${side.name} pioche ${drawn.length} carte(s) !`
       );
-    } else if (action.kind === 'healAll') {
+    } else if (action.kind === 'healAll' || action.kind === 'healAllCleanse') {
       const targets = [side.active, ...side.bench].filter(Boolean);
       targets.forEach((u) => {
         const healed = Math.min(action.amount, u.maxHp - u.hp);
         u.hp += healed;
+        if (action.kind === 'healAllCleanse') {
+          u.paralyzed = false;
+          u.asleep = false;
+          u.confused = false;
+        }
         if (healed > 0) this.pushEvent({ kind: 'heal', who, targetUid: u.uid, amount: healed });
       });
-      this.log(`${side.name} joue ${card.name} : +${action.amount} PV à toute l’équipe !`);
+      this.log(
+        `${side.name} joue ${card.name} : +${action.amount} PV à toute l’équipe${action.kind === 'healAllCleanse' ? ' et États Spéciaux retirés' : ''} !`
+      );
+    } else if (action.kind === 'comebackDamageBuff') {
+      const bonus = side.points < opp.points ? action.amount : (action.fallback || 20);
+      side.damageBuff += bonus;
+      this.log(`${side.name} joue ${card.name} : +${bonus} dégâts ce tour-ci !`);
     } else if (action.kind === 'bonusFlipBuff') {
       side.bonusFlips += action.count;
       this.log(`${side.name} joue ${card.name} : +${action.count} pièce bonus sur la prochaine attaque !`);
@@ -296,6 +315,64 @@ class BattleEngine {
         if (healed > 0) this.pushEvent({ kind: 'heal', who, targetUid: side.active.uid, amount: healed });
       }
       this.log(`${side.name} joue ${card.name} : Retraite Facile + ${action.heal} PV soignés !`);
+    } else if (action.kind === 'retreatAndDraw') {
+      side.easyRetreatThisTurn = true;
+      const drawn = this.drawCards(who, action.count || 2);
+      this.log(`${side.name} joue ${card.name} : Retraite Facile + ${drawn.length} carte(s) piochée(s) !`);
+    } else if (action.kind === 'drawFixed') {
+      const drawn = this.drawCards(who, action.count || 3);
+      this.log(`${side.name} joue ${card.name} : pioche ${drawn.length} carte(s) !`);
+    } else if (action.kind === 'recycleDraw') {
+      const toRecycle = side.discard.splice(0, action.recycle || 3);
+      side.library = shuffle([...side.library, ...toRecycle]);
+      const drawn = this.drawCards(who, action.draw || 1);
+      this.log(`${side.name} joue ${card.name} : ${toRecycle.length} carte(s) recyclée(s) et +${drawn.length} pioche !`);
+    } else if (action.kind === 'searchRareUma') {
+      const idx = side.library.findIndex((id) => {
+        const c = CARD_BY_ID[id];
+        return c && c.type !== 'Support' && (c.tier === 'SSR' || c.tier === 'SR');
+      });
+      if (idx !== -1) {
+        const [found] = side.library.splice(idx, 1);
+        side.hand.push(found);
+        side.library = shuffle(side.library);
+        this.log(`${side.name} joue ${card.name} : trouve ${CARD_BY_ID[found].name} dans son deck !`);
+      } else {
+        this.drawCards(who, 1);
+        this.log(`${side.name} joue ${card.name} : aucune SR/SSR restante, pioche 1 carte.`);
+      }
+    } else if (action.kind === 'searchCombo') {
+      const foundNames = [];
+      const supIdx = side.library.findIndex((id) => CARD_BY_ID[id]?.type === 'Support');
+      if (supIdx !== -1) {
+        const [f] = side.library.splice(supIdx, 1);
+        side.hand.push(f);
+        foundNames.push(CARD_BY_ID[f].name);
+      }
+      const umaIdx = side.library.findIndex((id) => CARD_BY_ID[id]?.type !== 'Support');
+      if (umaIdx !== -1) {
+        const [f] = side.library.splice(umaIdx, 1);
+        side.hand.push(f);
+        foundNames.push(CARD_BY_ID[f].name);
+      }
+      side.library = shuffle(side.library);
+      this.log(`${side.name} joue ${card.name} : ajoute ${foundNames.join(' & ') || '0 carte'} à sa main !`);
+    } else if (action.kind === 'disruptTrainer') {
+      const trIdx = opp.hand.findIndex((id) => CARD_BY_ID[id]?.type === 'Support');
+      if (trIdx !== -1) {
+        const [rem] = opp.hand.splice(trIdx, 1);
+        opp.library.push(rem);
+        this.log(`${side.name} joue ${card.name} : renvoie ${CARD_BY_ID[rem].name} sous le deck adverse !`);
+      } else {
+        this.drawCards(who, action.draw || 1);
+        this.log(`${side.name} joue ${card.name} : aucun Trainer en main adverse, pioche 1 carte.`);
+      }
+    }
+
+    // Talent 'supportDraw' sur l'Uma active
+    if (side.active && !side.active.talentBlocked && side.active.card.talent?.kind === 'supportDraw') {
+      this.drawCards(who, 1);
+      this.log(`✨ Talent ${side.active.card.talent.name} : pioche 1 carte bonus !`);
     }
 
     return { ok: true, card };
@@ -308,7 +385,14 @@ class BattleEngine {
     const side = this.getSide(who);
     if (!side.active) return RETREAT_RULES.Normale;
     if (side.easyRetreatThisTurn) return RETREAT_RULES.Facile;
-    const diff = side.active.card.retreatDifficulty || 'Normale';
+    let cost = side.active.card.retreatCost || 2;
+    if (!side.active.talentBlocked && side.active.card.talent?.kind === 'retreatReduce') {
+      cost = Math.max(1, cost - 1);
+    }
+    if (side.active.card.rarityBonus?.kind === 'bonusRetreatReduce' && side.points >= 1) {
+      cost = Math.max(1, cost - 1);
+    }
+    const diff = cost <= 1 ? 'Facile' : cost === 2 ? 'Normale' : 'Difficile';
     return RETREAT_RULES[diff] || RETREAT_RULES.Normale;
   }
 
@@ -317,6 +401,7 @@ class BattleEngine {
     const side = this.getSide(who);
     if (!side.active) return { ok: false, reason: 'Aucune Uma Active.' };
     if (side.active.paralyzed) return { ok: false, reason: `${side.active.card.name} est Paralysée !` };
+    if (side.active.asleep) return { ok: false, reason: `${side.active.card.name} est Endormie !` };
     if (side.retreatAttemptedThisTurn) return { ok: false, reason: '1 seule tentative de retraite par tour.' };
     if (side.bench.length === 0) return { ok: false, reason: 'Aucune Uma sur le Banc.' };
     return { ok: true, rule: this.getRetreatRule(who) };
@@ -348,6 +433,9 @@ class BattleEngine {
     if (headsCount >= rule.requiredHeads) {
       const oldActive = side.active;
       const newActive = side.bench[benchIndex];
+      oldActive.confused = false;
+      oldActive.attackLocked = false;
+      newActive.enteredActiveTurn = this.turnNumber;
       side.bench[benchIndex] = oldActive;
       side.active = newActive;
       this.log(`🪙 Retraite réussie (${coinText}) ! ${newActive.card.name} entre en piste !`);
@@ -363,6 +451,8 @@ class BattleEngine {
     const side = this.getSide(who);
     if (!side.active) return { ok: false, reason: 'Aucune Uma Active.' };
     if (side.active.paralyzed) return { ok: false, reason: 'Paralysée ce tour !' };
+    if (side.active.asleep) return { ok: false, reason: 'Endormie ce tour !' };
+    if (side.active.attackLocked) return { ok: false, reason: 'Attaque bloquée ce tour !' };
     const atk = side.active.card.attacks[attackIndex];
     if (!atk) return { ok: false, reason: 'Attaque introuvable.' };
     return { ok: true, attack: atk };
@@ -385,6 +475,25 @@ class BattleEngine {
     };
   }
 
+  _applyStatus(unit, status, label) {
+    if (!unit || !status || unit.hp <= 0) return false;
+    if (unit.card.rarityBonus?.kind === 'statusImmune') {
+      this.log(`🛡️ ${unit.card.name} est immunisée aux États Spéciaux !`);
+      return false;
+    }
+    if (status === 'paralyzed') {
+      unit.paralyzed = true;
+      this.log(`⚡ ${unit.card.name} est Paralysée !`);
+    } else if (status === 'asleep') {
+      unit.asleep = true;
+      this.log(`💤 ${unit.card.name} est Endormie !`);
+    } else if (status === 'confused') {
+      unit.confused = true;
+      this.log(`💫 ${unit.card.name} est Confuse !`);
+    }
+    return true;
+  }
+
   /**
    * Exécute l'attaque avec les lancers de pièces fournis par `coinFlip.js`
    */
@@ -398,6 +507,22 @@ class BattleEngine {
     const attacker = side.active;
     const defender = opp.active;
     const atk = check.attack;
+
+    // Vérification Confusion (Pile = 20 dégâts à soi-même et l'attaque échoue)
+    if (attacker.confused) {
+      const confFlip = Math.random() < 0.5;
+      if (!confFlip) {
+        attacker.hp = Math.max(0, attacker.hp - 20);
+        this.pushEvent({ kind: 'damage', who, targetUid: attacker.uid, amount: 20, weakness: false });
+        this.log(`💫 ${attacker.card.name} est Confuse (PILE) et s'inflige 20 dégâts !`);
+        this._handleActiveKO(who, oppWho);
+        if (this.phase === 'ended') return { ok: true, ended: true };
+        if (this.phase === 'choose_active') return { ok: true, needsPlayerChoice: true };
+        this.endTurn();
+        return { ok: true };
+      }
+      this.log(`💫 ${attacker.card.name} surmonte sa Confusion (FACE) !`);
+    }
 
     // Résoudre les résultats des pièces
     let flips = coinResults;
@@ -415,46 +540,80 @@ class BattleEngine {
       }
     }
 
-    // Consommer le bonus de pièce après utilisation
     side.bonusFlips = 0;
 
-    const headsCount =
-      atk.flipsCount === 'untilTails'
-        ? flips.filter(Boolean).length
-        : flips.filter(Boolean).length;
+    const headsCount = flips.filter(Boolean).length;
+    const tailsCount = flips.length - headsCount;
+    const allHeads = flips.length > 0 && headsCount === flips.length;
+    const allTails = flips.length > 0 && headsCount === 0;
+    const anyHeads = headsCount > 0;
+    const anyTails = tailsCount > 0;
 
     let damage = 0;
-    let succeeded = false;
+    let succeeded = true;
 
     if (atk.flipsCount === 'untilTails') {
       damage = headsCount * (atk.damagePerHeads || 40);
       succeeded = headsCount > 0;
-    } else if ((atk.requiredHeads || 0) === 0) {
-      damage = (atk.baseDamage || 0) + headsCount * (atk.damagePerHeads || 0);
-      succeeded = damage > 0;
+    } else if (atk.failOnAllTails && allTails) {
+      damage = 0;
+      succeeded = false;
     } else {
-      if (headsCount >= atk.requiredHeads) {
-        damage = (atk.baseDamage || 0) + headsCount * (atk.damagePerHeads || 0);
-        succeeded = true;
-      } else {
-        succeeded = false;
-        damage = atk.onTailsEffect?.damage || 0;
+      damage = (atk.baseDamage || 0) + headsCount * (atk.damagePerHeads || 0);
+      if (allHeads && atk.bonusOnAllHeads) {
+        damage += atk.bonusOnAllHeads;
+      }
+      succeeded = true;
+    }
+
+    // Modificateurs de Talent & Bonus de Rareté (si l'attaque touche)
+    if (succeeded && damage > 0) {
+      damage += side.damageBuff;
+
+      const tal = !attacker.talentBlocked ? attacker.card.talent : null;
+      if (tal?.kind === 'fullHpDmgBoost' && attacker.hp === attacker.maxHp) {
+        damage += tal.value || 10;
+      } else if (tal?.kind === 'activeDmgBoost') {
+        damage += tal.value || 10;
+      } else if (tal?.kind === 'entryDmgBoost' && attacker.enteredActiveTurn === this.turnNumber) {
+        damage += tal.value || 20;
+      }
+
+      const bon = attacker.card.rarityBonus;
+      if (bon?.kind === 'underdogDmg') {
+        const myUnits = 1 + side.bench.length;
+        const oppUnits = (opp.active ? 1 : 0) + opp.bench.length;
+        if (myUnits < oppUnits || side.points < opp.points) {
+          damage += bon.value || 20;
+        }
+      }
+
+      // Réduction de dégâts de l'équipe adverse (Talent teamDamageReduce sur le Banc adverse)
+      const oppHasGuard = opp.bench.some(
+        (u) => !u.talentBlocked && u.card.talent?.kind === 'teamDamageReduce'
+      );
+      if (oppHasGuard) {
+        damage = Math.max(0, damage - 10);
       }
     }
 
-    if (damage > 0) {
-      damage += side.damageBuff;
-    }
-
-    const hitWeakness = damage > 0 && defender && defender.card.weakness === attacker.card.type;
+    const hitWeakness = succeeded && damage > 0 && defender && defender.card.weakness === attacker.card.type;
     if (hitWeakness) {
       damage += 20;
     }
 
     const coinText = flips.map((f) => (f ? 'FACE' : 'PILE')).join(', ');
 
-    if (defender && damage > 0) {
-      defender.hp = Math.max(0, defender.hp - damage);
+    if (defender && succeeded && damage > 0) {
+      // Talent Endure (si K.O. -> lancer une pièce, si Face reste 10 PV)
+      let finalHp = Math.max(0, defender.hp - damage);
+      if (finalHp === 0 && !defender.talentBlocked && defender.card.talent?.kind === 'endureCoin') {
+        if (Math.random() < 0.5) {
+          finalHp = 10;
+          this.log(`✨ Talent ${defender.card.talent.name} (FACE) : ${defender.card.name} survit avec 10 PV !`);
+        }
+      }
+      defender.hp = finalHp;
       this.pushEvent({
         kind: 'damage',
         who: oppWho,
@@ -465,40 +624,119 @@ class BattleEngine {
       this.log(
         `🪙 ${attacker.card.name} — ${atk.name} (${coinText}) : ${damage} dégâts${hitWeakness ? ' (Faiblesse +20 !)' : ''} !`
       );
+
+      // Talent Thorns (renvoie 10 dégâts à l'attaquante)
+      if (!defender.talentBlocked && defender.card.talent?.kind === 'thorns') {
+        const recoil = defender.card.talent.value || 10;
+        attacker.hp = Math.max(0, attacker.hp - recoil);
+        this.pushEvent({ kind: 'damage', who, targetUid: attacker.uid, amount: recoil, weakness: false });
+        this.log(`✨ Talent ${defender.card.talent.name} : ${attacker.card.name} subit ${recoil} dégâts en retour !`);
+      }
+
+      // Bonus damagedDraw sur le défenseur
+      if (defender.hp > 0 && defender.card.rarityBonus?.kind === 'damagedDraw') {
+        this.drawCards(oppWho, 1);
+      }
     } else {
       this.log(`🪙 ${attacker.card.name} — ${atk.name} (${coinText}) : échec (0 dégât) !`);
     }
 
-    // Effet en cas d'échec (Fatigue / Étourdissement)
-    if (!succeeded && atk.onTailsEffect) {
-      if (atk.onTailsEffect.kind === 'fatigue' && atk.onTailsEffect.selfDamage) {
-        attacker.hp = Math.max(0, attacker.hp - atk.onTailsEffect.selfDamage);
-        this.pushEvent({
-          kind: 'damage',
-          who,
-          targetUid: attacker.uid,
-          amount: atk.onTailsEffect.selfDamage,
-          weakness: false,
-        });
-        this.log(`${attacker.card.name} subit ${atk.onTailsEffect.selfDamage} dégâts de fatigue !`);
-      } else if (atk.onTailsEffect.kind === 'stun') {
-        attacker.paralyzed = true;
-        this.log(`${attacker.card.name} s’étourdit sur son échec !`);
+    // Effets secondaires de l'attaque (fidèles au texte de la carte)
+    if (succeeded) {
+      if (anyHeads && atk.statusOnHeads && defender && defender.hp > 0) {
+        this._applyStatus(defender, atk.statusOnHeads);
       }
-    }
-
-    // Bonus en cas de réussite
-    if (succeeded && atk.bonusEffect) {
-      if (atk.bonusEffect.kind === 'healSelf') {
-        const healed = Math.min(atk.bonusEffect.amount, attacker.maxHp - attacker.hp);
+      if (allTails && atk.statusOnTails && defender && defender.hp > 0) {
+        this._applyStatus(defender, atk.statusOnTails);
+      }
+      if (allHeads && atk.statusOnAllHeads && defender && defender.hp > 0) {
+        this._applyStatus(defender, atk.statusOnAllHeads);
+      }
+      if (anyHeads && atk.healOnHeads > 0) {
+        const healed = Math.min(atk.healOnHeads, attacker.maxHp - attacker.hp);
         attacker.hp += healed;
         if (healed > 0) {
           this.pushEvent({ kind: 'heal', who, targetUid: attacker.uid, amount: healed });
+          this.log(`💚 ${attacker.card.name} récupère ${healed} PV !`);
         }
-      } else if (atk.bonusEffect.kind === 'paralyzeOnSuccess' && defender && defender.hp > 0) {
-        defender.paralyzed = true;
-        this.log(`⚡ ${defender.card.name} est Paralysée pour le prochain tour !`);
       }
+      if (allHeads && atk.healOnAllHeads > 0) {
+        const healed = Math.min(atk.healOnAllHeads, attacker.maxHp - attacker.hp);
+        attacker.hp += healed;
+        if (healed > 0) {
+          this.pushEvent({ kind: 'heal', who, targetUid: attacker.uid, amount: healed });
+          this.log(`💚 ${attacker.card.name} récupère ${healed} PV !`);
+        }
+      }
+      if (anyHeads && atk.drawOnHeads > 0) {
+        const drawn = this.drawCards(who, atk.drawOnHeads);
+        if (drawn.length > 0) this.log(`🃏 ${side.name} pioche ${drawn.length} carte(s) !`);
+      }
+      if (anyHeads && atk.blockTrainerOnHeads) {
+        opp.trainerBlockedThisTurn = true;
+        this.log(`🚫 ${opp.name} ne pourra pas jouer de carte Trainer au prochain tour !`);
+      }
+      if (anyHeads && atk.blockTalentOnHeads && defender) {
+        defender.talentBlocked = true;
+        this.log(`🚫 Le Talent de ${defender.card.name} est bloqué !`);
+      }
+      if (anyHeads && atk.switchSelfOnHeads && side.bench.length > 0) {
+        const nextAct = side.bench.shift();
+        nextAct.enteredActiveTurn = this.turnNumber;
+        side.bench.push(attacker);
+        side.active = nextAct;
+        this.log(`🔄 ${attacker.card.name} s'échange avec ${nextAct.card.name} sur le Banc !`);
+      }
+
+      // Dégâts au Banc adverse
+      const benchDmg =
+        (anyHeads && atk.benchDamageOnHeads ? atk.benchDamageOnHeads : 0) +
+        (allHeads && atk.benchDamageOnAllHeads ? atk.benchDamageOnAllHeads : 0);
+      if (benchDmg > 0 && opp.bench.length > 0) {
+        const targetBench = opp.bench[0];
+        if (targetBench.card.rarityBonus?.kind !== 'benchShield') {
+          targetBench.hp = Math.max(0, targetBench.hp - benchDmg);
+          this.pushEvent({ kind: 'damage', who: oppWho, targetUid: targetBench.uid, amount: benchDmg, weakness: false });
+          this.log(`💥 ${targetBench.card.name} (Banc) subit ${benchDmg} dégâts !`);
+          if (targetBench.hp <= 0) {
+            const pts = RARITY_META[targetBench.card.rarity]?.points || 1;
+            side.points += pts;
+            opp.discard.push(targetBench.card.id);
+            opp.bench.shift();
+            this.pushEvent({ kind: 'ko', who: oppWho, name: targetBench.card.name, points: pts });
+            this.log(`💥 ${targetBench.card.name} (Banc) est K.O. ! +${pts} Pt pour ${side.name} !`);
+            if (this._checkWinByPoints()) return { ok: true, ended: true };
+          }
+        }
+      }
+
+      // Bonus R/SR/SSR déclenchés sur Face
+      const bon = attacker.card.rarityBonus;
+      if (anyHeads && bon?.kind === 'headsChipBench' && opp.bench.length > 0) {
+        const tb = opp.bench[0];
+        if (tb.card.rarityBonus?.kind !== 'benchShield') {
+          tb.hp = Math.max(10, tb.hp - 10);
+          this.pushEvent({ kind: 'damage', who: oppWho, targetUid: tb.uid, amount: 10, weakness: false });
+        }
+      } else if (anyHeads && bon?.kind === 'bonusBlockTrainer') {
+        opp.trainerBlockedThisTurn = true;
+      }
+    }
+
+    // Contrecoups sur Pile (même si l'attaque a touché avec 1 Face + 1 Pile)
+    if (anyTails && atk.selfDamageOnAnyTails > 0) {
+      attacker.hp = Math.max(0, attacker.hp - atk.selfDamageOnAnyTails);
+      this.pushEvent({ kind: 'damage', who, targetUid: attacker.uid, amount: atk.selfDamageOnAnyTails, weakness: false });
+      this.log(`💢 ${attacker.card.name} subit ${atk.selfDamageOnAnyTails} dégâts de recul !`);
+    }
+    if (anyTails && atk.discardOnAnyTails && side.hand.length > 0) {
+      const disc = side.hand.pop();
+      side.discard.push(disc);
+      this.log(`🗑️ ${side.name} défausse 1 carte de sa main.`);
+    }
+    if (anyTails && atk.lockAttackOnAnyTails) {
+      attacker.attackLocked = true;
+      this.log(`🔒 ${attacker.card.name} ne pourra pas attaquer au prochain tour.`);
     }
 
     this._handleActiveKO(oppWho, who);
@@ -529,6 +767,12 @@ class BattleEngine {
 
     this.pushEvent({ kind: 'ko', who: victimWho, name: fallen.card.name, points: pts });
     this.log(`💥 ${fallen.card.name} est K.O. ! +${pts} Point(s) pour ${scorer.name} !`);
+
+    // Bonus K.O. pioche 2 cartes
+    if (fallen.card.rarityBonus?.kind === 'koDraw') {
+      this.drawCards(victimWho, fallen.card.rarityBonus.value || 2);
+      this.log(`🃏 Bonus ${fallen.card.name} : ${victim.name} pioche 2 cartes !`);
+    }
 
     if (this._checkWinByPoints()) return;
 
@@ -583,12 +827,33 @@ class BattleEngine {
     if (this.phase !== 'playing') return;
 
     const current = this.getSide(this.activeTurn);
-    if (current.active && current.active.paralyzed) {
-      current.active.paralyzed = false;
+    if (current.active) {
+      // Bonus de fin de tour (ex: endTurnHeal20, benchRegen, healSelfTurn)
+      if (current.active.card.rarityBonus?.kind === 'endTurnHeal20' && current.bench.length >= 2) {
+        const healed = Math.min(20, current.active.maxHp - current.active.hp);
+        current.active.hp += healed;
+        if (healed > 0) this.pushEvent({ kind: 'heal', who: this.activeTurn, targetUid: current.active.uid, amount: healed });
+      }
+      if (current.active.card.rarityBonus?.kind === 'benchRegen') {
+        current.bench.forEach((b) => {
+          const h = Math.min(10, b.maxHp - b.hp);
+          b.hp += h;
+          if (h > 0) this.pushEvent({ kind: 'heal', who: this.activeTurn, targetUid: b.uid, amount: h });
+        });
+      }
+      if (!current.active.talentBlocked && current.active.card.talent?.kind === 'healSelfTurn' && current.active.hp < current.active.maxHp) {
+        const h = Math.min(current.active.card.talent.value || 10, current.active.maxHp - current.active.hp);
+        current.active.hp += h;
+        if (h > 0) this.pushEvent({ kind: 'heal', who: this.activeTurn, targetUid: current.active.uid, amount: h });
+      }
+      if (current.active.paralyzed) current.active.paralyzed = false;
+      if (current.active.attackLocked) current.active.attackLocked = false;
+      if (current.active.talentBlocked) current.active.talentBlocked = false;
     }
     current.damageBuff = 0;
     current.bonusFlips = 0;
     current.easyRetreatThisTurn = false;
+    current.trainerBlockedThisTurn = false;
 
     this.activeTurn = this.activeTurn === 'player' ? 'ai' : 'player';
     if (this.activeTurn === 'player') {
@@ -601,6 +866,16 @@ class BattleEngine {
     next.easyRetreatThisTurn = false;
     next.damageBuff = 0;
     next.bonusFlips = 0;
+
+    // Test de réveil si Endormie au début du tour
+    if (next.active && next.active.asleep) {
+      if (Math.random() < 0.5) {
+        next.active.asleep = false;
+        this.log(`☀️ ${next.active.card.name} se réveille (FACE) !`);
+      } else {
+        this.log(`💤 ${next.active.card.name} reste Endormie (PILE) !`);
+      }
+    }
 
     this.drawCards(this.activeTurn, 1);
 
@@ -674,7 +949,7 @@ class BattleEngine {
    * Choisit l'indice d'attaque optimal pour l'IA en évaluant probabilités & PV adverses
    */
   pickBestAiAttackIndex() {
-    if (!this.ai.active || this.ai.active.paralyzed) return -1;
+    if (!this.ai.active || this.ai.active.paralyzed || this.ai.active.asleep || this.ai.active.attackLocked) return -1;
     const attacks = this.ai.active.card.attacks || [];
     if (attacks.length === 0) return -1;
 

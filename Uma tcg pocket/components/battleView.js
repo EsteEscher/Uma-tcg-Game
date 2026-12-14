@@ -298,13 +298,23 @@
         ? eng.getRetreatRule('player')
         : RETREAT_RULES[card.retreatDifficulty || 'Normale'];
 
-    const thumbSrc = card.thumbPath || card.imagePath || '';
+    const thumbSrc = card.portraitPath || card.thumbPath || card.imagePath || '';
     const thumbHtml = thumbSrc
-      ? `<img class="board-unit-thumb ${isActive ? 'is-active' : 'is-bench'}" src="${thumbSrc}" alt="${card.name}" loading="lazy" />`
+      ? `<img class="board-unit-thumb ${isActive ? 'is-active' : 'is-bench'}" src="${thumbSrc}" alt="${card.name}" loading="lazy" onerror="this.src='${card.thumbPath || card.imagePath || ''}'" />`
       : '';
 
+    const statusBadge = unit.paralyzed
+      ? `<span class="unit-status-badge">⚡ PARALYSÉE</span>`
+      : unit.asleep
+        ? `<span class="unit-status-badge" style="background:#dbeafe;color:#1e40af;">💤 ENDORMIE</span>`
+        : unit.confused
+          ? `<span class="unit-status-badge" style="background:#fce7f3;color:#9d174d;">💫 CONFUSE</span>`
+          : unit.attackLocked
+            ? `<span class="unit-status-badge" style="background:#fee2e2;color:#991b1b;">🔒 BLOQUÉE</span>`
+            : '';
+
     slot.innerHTML = `
-      ${unit.paralyzed ? `<span class="unit-status-badge">⚡ PARALYSÉE</span>` : ''}
+      ${statusBadge}
       <div class="board-unit-layout">
         ${thumbHtml}
         <div class="board-unit-meta">
@@ -504,10 +514,10 @@
 
       const pill = document.createElement('div');
       pill.className = `hand-card-pill ${isSup ? 'is-support' : ''}`;
-      const thumbSrc = card.thumbPath || card.imagePath || '';
+      const thumbSrc = card.portraitPath || card.thumbPath || card.imagePath || '';
       pill.innerHTML = `
         <div class="hand-pill-row">
-          ${thumbSrc ? `<img class="hand-card-thumb" src="${thumbSrc}" alt="${card.name}" loading="lazy" />` : ''}
+          ${thumbSrc ? `<img class="hand-card-thumb" src="${thumbSrc}" alt="${card.name}" loading="lazy" onerror="this.src='${card.thumbPath || card.imagePath || ''}'" />` : ''}
           <div class="hand-pill-info">
             <div style="display:flex;align-items:center;justify-content:space-between;font-size:9.5px;font-weight:800;gap:3px;">
               <span>${tMeta.icon}</span>

@@ -5,7 +5,7 @@
  */
 
 ((ns) => {
-  const { CARDS, soundEngine, storage, PackView, CollectionView, DeckView, BattleView } = ns;
+  const { CARDS, soundEngine, storage, PackView, CollectionView, DeckView, BattleView, openAccountModal } = ns;
 
 const mainEl = document.getElementById('app-main');
 const shellEl = document.getElementById('phone-shell');
@@ -15,6 +15,10 @@ const navButtons = Array.from(document.querySelectorAll('.nav-tab'));
   const sidebarDeckEl = document.getElementById('sidebar-deck-status');
   const sidebarPacksEl = document.getElementById('sidebar-packs-count');
   const sidebarWinsEl = document.getElementById('sidebar-wins-count');
+  const sidebarTrainerNameEl = document.getElementById('sidebar-trainer-name');
+  const sidebarSyncDotEl = document.getElementById('sidebar-sync-dot');
+  const sidebarAccountCardEl = document.getElementById('sidebar-account-card');
+  const accountBtn = document.getElementById('btn-account');
   const muteBtn = document.getElementById('btn-mute');
 
 let activeTab = 'boosters';
@@ -60,6 +64,18 @@ function updateHeader() {
   if (muteBtn) {
     muteBtn.textContent = muted ? '🔇' : '🔊';
     muteBtn.title = muted ? 'Activer le son' : 'Couper le son';
+  }
+
+  const user = storage.getUser();
+  if (accountBtn) {
+    accountBtn.textContent = user ? `👤 ${user.username}` : '🔐 Compte';
+    accountBtn.classList.toggle('is-logged-in', Boolean(user));
+  }
+  if (sidebarTrainerNameEl) {
+    sidebarTrainerNameEl.textContent = user ? user.username.toUpperCase() : 'INVITÉ LOCAL';
+  }
+  if (sidebarSyncDotEl) {
+    sidebarSyncDotEl.style.background = user ? '#22c55e' : storage.serverAvailable ? '#f59e0b' : '#94a3b8';
   }
 }
 
@@ -123,7 +139,31 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+const triggerAccountModal = () => {
+  openAccountModal({
+    onToast: showToast,
+    onAuthChange: () => {
+      updateHeader();
+      views[activeTab]?.render();
+    },
+  });
+};
+
+if (accountBtn) {
+  accountBtn.addEventListener('click', triggerAccountModal);
+}
+if (sidebarAccountCardEl) {
+  sidebarAccountCardEl.addEventListener('click', triggerAccountModal);
+}
+
 storage.subscribe(updateHeader);
 updateHeader();
 switchTab('boosters');
+
+storage.initFromServer().then((info) => {
+  updateHeader();
+  if (info?.loggedIn) {
+    views[activeTab]?.render();
+  }
+});
 })(window.UmaTCG = window.UmaTCG || {});

@@ -16,8 +16,9 @@
 
 function formatAttackPowerLabel(atk) {
   if (atk.flipsCount === 'untilTails') return `${atk.damagePerHeads}×`;
-  if ((atk.requiredHeads || 0) === 0) return `${atk.damagePerHeads}×`;
-  return `${atk.baseDamage}`;
+  if (atk.baseDamage > 0) return `${atk.baseDamage}${atk.damageSuffix || ''}`;
+  if ((atk.damagePerHeads || 0) > 0) return `${atk.damagePerHeads}×`;
+  return '—';
 }
 
 function buildPlaceholderSvg(card) {
@@ -61,7 +62,7 @@ function buildPlaceholderSvg(card) {
 }
 
 function attach3DTilt(cardEl) {
-  const maxTilt = 14;
+  const maxTilt = 13;
 
   const updateTilt = (clientX, clientY) => {
     const rect = cardEl.getBoundingClientRect();
@@ -70,11 +71,18 @@ function attach3DTilt(cardEl) {
     const py = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
     const ry = (px - 0.5) * 2 * maxTilt;
     const rx = -(py - 0.5) * 2 * maxTilt;
+    const sx = -(px - 0.5) * 18;
+    const sy = -(py - 0.5) * 18;
 
     cardEl.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
     cardEl.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
     cardEl.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
     cardEl.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
+    cardEl.style.setProperty('--bgx', `${(px * 100).toFixed(1)}%`);
+    cardEl.style.setProperty('--bgy', `${(py * 100).toFixed(1)}%`);
+    cardEl.style.setProperty('--sx', `${sx.toFixed(1)}px`);
+    cardEl.style.setProperty('--sy', `${sy.toFixed(1)}px`);
+    cardEl.classList.add('is-tilting');
   };
 
   const resetTilt = () => {
@@ -82,6 +90,11 @@ function attach3DTilt(cardEl) {
     cardEl.style.setProperty('--ry', '0deg');
     cardEl.style.setProperty('--mx', '50%');
     cardEl.style.setProperty('--my', '50%');
+    cardEl.style.setProperty('--bgx', '50%');
+    cardEl.style.setProperty('--bgy', '50%');
+    cardEl.style.setProperty('--sx', '0px');
+    cardEl.style.setProperty('--sy', '8px');
+    cardEl.classList.remove('is-tilting');
   };
 
   cardEl.addEventListener('pointermove', (e) => {
@@ -127,6 +140,7 @@ function createCardElement(card, options = {}) {
       <img class="tcg-full-img" src="${src}" alt="${card.name} #${card.code}" loading="lazy" decoding="async" onerror="this.style.display='none'">
       ${rarityMeta.isEx ? `<div class="tcg-ex-tag">EX · 2 PTS</div>` : ''}
       <div class="tcg-foil-layer"></div>
+      <div class="tcg-sparkle-layer"></div>
       <div class="tcg-glare-layer"></div>
     `;
 
@@ -224,22 +238,47 @@ function openCardModal(card, ownedCount = 0) {
   const isSupport = card.type === 'Support';
   const retreatMeta = RETREAT_RULES[card.retreatDifficulty || 'Normale'];
 
+  const talentHtml =
+    !isSupport && card.talent
+      ? `<div class="inspect-talent-box">
+           <div class="inspect-talent-title">✨ Talent : ${card.talent.name}</div>
+           <div class="inspect-talent-desc">${card.talent.text}</div>
+         </div>`
+      : '';
+
+  const bonusHtml =
+    !isSupport && card.rarityBonus
+      ? `<div class="inspect-bonus-box">
+           <span class="inspect-bonus-label">${card.rarityBonus.label} :</span> ${card.rarityBonus.text}
+         </div>`
+      : '';
+
   const combatStatsHtml = isSupport
-    ? `<div style="font-size:11.5px;background:#fef9c3;color:#713f12;padding:6px 10px;border-radius:10px;font-weight:700;">
-         🎓 En combat : ${card.supportEffect}
+    ? `<div style="font-size:12px;background:#fef9c3;color:#713f12;padding:9px 12px;border-radius:12px;font-weight:700;border:1px solid #fde047;line-height:1.45;">
+         🎓 Effet Trainer : ${card.supportEffect}
        </div>`
-    : `<div style="font-size:11px;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;padding:7px 10px;border-radius:12px;text-align:left;">
-         <div style="display:flex;justify-content:space-between;font-weight:800;margin-bottom:4px;gap:6px;">
-           <span>${card.hp} PV</span>
+    : `<div class="inspect-stats-card">
+         <div class="inspect-stats-head">
+           <span class="inspect-hp-pill">${card.hp} PV</span>
            <span>Faib: ${TYPE_META[card.weakness]?.icon || ''} +20</span>
-           <span style="color:${retreatMeta.badgeColor};background:${retreatMeta.badgeBg};padding:1px 6px;border-radius:99px;">Retraite: ${retreatMeta.label}</span>
+           <span style="color:${retreatMeta.badgeColor};background:${retreatMeta.badgeBg};padding:2px 7px;border-radius:99px;">Retraite ${card.retreatCost || 1} (${retreatMeta.label})</span>
          </div>
-         ${card.attacks
-           .map(
-             (a) =>
-               `<div style="margin-top:4px;"><strong>${formatAttackFlipBadge(a)} ${a.name}</strong> (${formatAttackPowerLabel(a)})${a.effect ? ` — <span style="color:#64748b">${a.effect}</span>` : ''}</div>`
-           )
-           .join('')}
+         ${talentHtml}
+         <div class="inspect-attacks-list">
+           ${card.attacks
+             .map(
+               (a) =>
+                 `<div class="inspect-atk-item">
+                    <div class="inspect-atk-top">
+                      <span><span class="coin-flip-chip">${formatAttackFlipBadge(a)}</span> <strong>${a.name}</strong></span>
+                      <span class="inspect-atk-dmg">${formatAttackPowerLabel(a)}</span>
+                    </div>
+                    ${a.effect ? `<div class="inspect-atk-desc">${a.effect}</div>` : ''}
+                  </div>`
+             )
+             .join('')}
+         </div>
+         ${bonusHtml}
        </div>`;
 
   const info = document.createElement('div');

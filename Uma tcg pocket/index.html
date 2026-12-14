@@ -26,6 +26,7 @@
         <div class="header-actions">
           <span class="stat-pill desktop-only-pill" id="header-wins-pill">🏆 0 V</span>
           <span class="stat-pill" id="header-dex-count">📖 0/534</span>
+          <button class="account-pill-btn" id="btn-account" title="Compte & Base de données">👤 Compte</button>
           <button class="icon-btn" id="btn-mute" aria-label="Son" title="Couper le son">🔊</button>
         </div>
       </header>
@@ -61,10 +62,10 @@
           </button>
         </div>
 
-        <div class="sidebar-trainer-card" aria-hidden="true">
+        <div class="sidebar-trainer-card" id="sidebar-account-card" style="cursor:pointer;" title="Gérer mon compte">
           <div class="trainer-card-head">
-            <span class="trainer-badge">TRACEN PRO</span>
-            <span class="trainer-dot"></span>
+            <span class="trainer-badge" id="sidebar-trainer-name">INVITÉ LOCAL</span>
+            <span class="trainer-dot" id="sidebar-sync-dot"></span>
           </div>
           <div class="trainer-stat-row">
             <span>Deck actif</span>
@@ -84,6 +85,7 @@
   </div>
 
   <script defer src="./data/cardsCatalog.js"></script>
+  <script defer src="./data/cardPrintedData.js"></script>
   <script defer src="./data/cards.js"></script>
   <script defer src="./data/packs.js"></script>
   <script defer src="./engine/audio.js"></script>
@@ -91,6 +93,7 @@
   <script defer src="./engine/battle.js"></script>
   <script defer src="./components/cardRenderer.js"></script>
   <script defer src="./components/coinFlip.js"></script>
+  <script defer src="./components/accountModal.js"></script>
   <script defer src="./components/packView.js"></script>
   <script defer src="./components/collectionView.js"></script>
   <script defer src="./components/deckView.js"></script>

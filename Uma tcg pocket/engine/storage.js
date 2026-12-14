@@ -14,6 +14,7 @@
   } = ns;
 
 const STORAGE_KEY = 'uma_tcg_pocket_save_v2';
+const AUTH_TOKEN_KEY = 'uma_tcg_auth_token_v1';
 
 function createInitialState() {
   return {
@@ -32,6 +33,177 @@ class StorageEngine {
   constructor() {
     this.state = this._load();
     this.listeners = new Set();
+    this.user = null;
+    this.token = this._readToken();
+    this.serverAvailable = false;
+    this.syncStatus = 'local'; // 'local' | 'syncing' | 'synced' | 'error'
+    this._syncTimer = null;
+  }
+
+  _readToken() {
+    try {
+      return localStorage.getItem(AUTH_TOKEN_KEY) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  _writeToken(token) {
+    this.token = token || null;
+    try {
+      if (token) localStorage.setItem(AUTH_TOKEN_KEY, token);
+      else localStorage.removeItem(AUTH_TOKEN_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
+  _sanitizeState(parsed) {
+    const base = createInitialState();
+    return {
+      collection: parsed?.collection || base.collection,
+      deck: Array.isArray(parsed?.deck) ? parsed.deck.filter((id) => Boolean(CARD_BY_ID[id])) : base.deck,
+      stats: { ...base.stats, ...(parsed?.stats || {}) },
+      muted: Boolean(parsed?.muted),
+    };
+  }
+
+  async initFromServer() {
+    try {
+      const healthRes = await fetch('/api/health', { cache: 'no-store' });
+      if (!healthRes.ok) return { serverAvailable: false };
+      this.serverAvailable = true;
+
+      if (this.token) {
+        const meRes = await fetch('/api/auth/me', {
+          headers: { Authorization: `Bearer ${this.token}` },
+          cache: 'no-store',
+        });
+        if (meRes.ok) {
+          const data = await meRes.json();
+          if (data.ok && data.user && data.state) {
+            this.user = data.user;
+            this.state = this._sanitizeState(data.state);
+            this.syncStatus = 'synced';
+            this._notify();
+            return { serverAvailable: true, loggedIn: true, user: this.user };
+          }
+        } else {
+          this._writeToken(null);
+        }
+      }
+      this._notify();
+      return { serverAvailable: true, loggedIn: false };
+    } catch {
+      this.serverAvailable = false;
+      this.syncStatus = 'local';
+      return { serverAvailable: false };
+    }
+  }
+
+  async register(username, password, importLocal = true) {
+    const payload = {
+      username,
+      password,
+      initialCollection: importLocal ? this.state.collection : null,
+      initialDeck: importLocal ? this.state.deck : null,
+      initialStats: importLocal ? this.state.stats : null,
+      muted: this.state.muted,
+    };
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({ ok: false, error: 'Erreur serveur.' }));
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || 'Inscription impossible.' };
+    }
+    this._writeToken(data.token);
+    this.user = data.user;
+    this.serverAvailable = true;
+    this.state = this._sanitizeState(data.state);
+    this.syncStatus = 'synced';
+    this._notify();
+    return { ok: true, user: this.user };
+  }
+
+  async login(username, password) {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await res.json().catch(() => ({ ok: false, error: 'Identifiants invalides.' }));
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || 'Pseudo ou mot de passe incorrect.' };
+    }
+    this._writeToken(data.token);
+    this.user = data.user;
+    this.serverAvailable = true;
+    this.state = this._sanitizeState(data.state);
+    this.syncStatus = 'synced';
+    this._notify();
+    return { ok: true, user: this.user };
+  }
+
+  async logout() {
+    if (this.token) {
+      try {
+        await fetch('/api/auth/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${this.token}` },
+        });
+      } catch {
+        // ignore network errors on logout
+      }
+    }
+    this._writeToken(null);
+    this.user = null;
+    this.syncStatus = 'local';
+    this.state = this._load();
+    this._notify();
+  }
+
+  async getLeaderboard() {
+    try {
+      const res = await fetch('/api/leaderboard', { cache: 'no-store' });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data.leaderboard) ? data.leaderboard : [];
+    } catch {
+      return [];
+    }
+  }
+
+  getUser() {
+    return this.user;
+  }
+
+  isLoggedIn() {
+    return Boolean(this.user && this.token);
+  }
+
+  _scheduleServerSync() {
+    if (!this.token || !this.user) return;
+    this.syncStatus = 'syncing';
+    if (this._syncTimer) clearTimeout(this._syncTimer);
+    this._syncTimer = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/state', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${this.token}`,
+          },
+          body: JSON.stringify(this.state),
+        });
+        this.syncStatus = res.ok ? 'synced' : 'error';
+      } catch {
+        this.syncStatus = 'error';
+      }
+      this._notify();
+    }, 180);
   }
 
   _load() {
@@ -39,27 +211,28 @@ class StorageEngine {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) {
         const init = createInitialState();
-        this._persist(init);
+        this._persistLocal(init);
         return init;
       }
-      const parsed = JSON.parse(raw);
-      const base = createInitialState();
-      return {
-        collection: parsed.collection || base.collection,
-        deck: Array.isArray(parsed.deck) ? parsed.deck.filter((id) => Boolean(CARD_BY_ID[id])) : base.deck,
-        stats: { ...base.stats, ...(parsed.stats || {}) },
-        muted: Boolean(parsed.muted),
-      };
+      return this._sanitizeState(JSON.parse(raw));
     } catch {
       return createInitialState();
     }
   }
 
-  _persist(nextState = this.state) {
+  _persistLocal(nextState = this.state) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
     } catch {
       // Ignore quota errors silently
+    }
+  }
+
+  _persist(nextState = this.state) {
+    if (this.isLoggedIn()) {
+      this._scheduleServerSync();
+    } else {
+      this._persistLocal(nextState);
     }
   }
 

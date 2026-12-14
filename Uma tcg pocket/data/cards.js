@@ -6,7 +6,7 @@
  */
 
 ((ns) => {
-  const { RAW_CATALOG } = ns;
+  const { RAW_CATALOG, PRINTED_CARD_DATA = {} } = ns;
 
   const TYPES = {
   VITESSE: 'Vitesse',
@@ -426,12 +426,18 @@ function generateAttacksForCard(type, rarity, codeNum) {
   return [atk1, atk2];
 }
 
+function mapRetreatCostToDifficulty(cost) {
+  if (cost <= 1) return 'Facile';
+  if (cost === 2) return 'Normale';
+  return 'Difficile';
+}
+
 function buildCardFromCatalog(raw) {
   const codeNum = parseInt(raw.code, 10) || 1;
-  const override = SIGNATURE_OVERRIDES[raw.id] || {};
-  const rarity = override.rarity || mapRarity(raw);
+  const printed = PRINTED_CARD_DATA[raw.id] || null;
+  const rarity = mapRarity(raw);
   const type = raw.type;
-  const isSupport = type === 'Support';
+  const isSupport = type === 'Support' || Boolean(printed?.isTrainer);
 
   if (isSupport) {
     const sup = SUPPORT_TEMPLATES[codeNum % SUPPORT_TEMPLATES.length];
@@ -445,33 +451,32 @@ function buildCardFromCatalog(raw) {
       rarity,
       hp: null,
       weakness: null,
+      retreatCost: null,
       retreatDifficulty: null,
+      talent: null,
+      rarityBonus: null,
       attacks: [],
-      supportEffect: override.supportEffect || sup.text,
-      supportAction: override.supportAction || sup.action,
+      supportEffect: printed?.supportEffect || sup.text,
+      supportAction: printed?.supportAction || sup.action,
       imagePath: raw.imagePath,
       thumbPath: raw.thumbPath,
+      portraitPath: `./assets/portraits/${raw.id}.jpg`,
       isFullCardArt: true,
       imagePlaceholder: { gradient: TYPE_META.Support.gradient, emblem: '🎓' },
-      lore: `Carte Soutien Tracen Academy (#${raw.code} · ${raw.tier}).`,
+      lore: `Carte Trainer Tracen Academy (#${raw.code} · ${raw.tier}).`,
     };
   }
 
-  const baseHpByRarity = {
-    Common: [70, 80, 90],
-    Rare: [90, 100, 110],
-    'Super Rare': [110, 120, 130],
-    'Illustration Rare': [130, 140, 150],
-  };
-  const hpPool = baseHpByRarity[rarity];
-  const hp = override.hp || hpPool[codeNum % hpPool.length];
+  const defaultHp = raw.tier === 'R' ? 120 : raw.tier === 'SR' ? 150 : 180;
+  const hp = printed?.hp || defaultHp;
   const weakness = WEAKNESS_CYCLE[type] || 'Puissance';
+  const retreatCost = printed?.retreatCost || (raw.tier === 'R' ? 1 : 2);
+  const retreatDifficulty = mapRetreatCostToDifficulty(retreatCost);
 
-  const retreatDifficulty =
-    override.retreatDifficulty ||
-    (hp <= 90 ? 'Facile' : hp <= 120 ? 'Normale' : 'Difficile');
-
-  const attacks = override.attacks || generateAttacksForCard(type, rarity, codeNum);
+  const attacks =
+    printed?.attacks && printed.attacks.length > 0
+      ? printed.attacks
+      : generateAttacksForCard(type, rarity, codeNum);
 
   return {
     id: raw.id,
@@ -483,10 +488,14 @@ function buildCardFromCatalog(raw) {
     rarity,
     hp,
     weakness,
+    retreatCost,
     retreatDifficulty,
+    talent: printed?.talent || null,
+    rarityBonus: printed?.rarityBonus || null,
     attacks,
     imagePath: raw.imagePath,
     thumbPath: raw.thumbPath,
+    portraitPath: `./assets/portraits/${raw.id}.jpg`,
     isFullCardArt: true,
     imagePlaceholder: {
       gradient: TYPE_META[type]?.gradient || TYPE_META.Vitesse.gradient,
