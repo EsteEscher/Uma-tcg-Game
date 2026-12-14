@@ -144,13 +144,19 @@ app.MapPost("/api/auth/register", async (HttpRequest req) =>
     var deck = body.InitialDeck != null && body.InitialDeck.Count > 0
         ? body.InitialDeck.Take(20).ToList()
         : DefaultStarterDeck();
+    var decksJson = body.InitialDecks != null && body.InitialDecks.Count > 0
+        ? JsonSerializer.Serialize(body.InitialDecks.Take(8).ToList())
+        : JsonSerializer.Serialize(new[] { new { id = "deck-starter", name = "Écurie Départ", icon = "🐴", cards = deck } });
+    var activeDeckId = !string.IsNullOrWhiteSpace(body.InitialActiveDeckId) ? body.InitialActiveDeckId : "deck-starter";
 
     using (var dCmd = conn.CreateCommand())
     {
         dCmd.Transaction = tx;
-        dCmd.CommandText = "INSERT OR REPLACE INTO user_decks (user_id, deck_json, updated_at) VALUES ($uid, $dj, $now)";
+        dCmd.CommandText = "INSERT OR REPLACE INTO user_decks (user_id, deck_json, decks_json, active_deck_id, updated_at) VALUES ($uid, $dj, $dsj, $aid, $now)";
         dCmd.Parameters.AddWithValue("$uid", userId);
         dCmd.Parameters.AddWithValue("$dj", JsonSerializer.Serialize(deck));
+        dCmd.Parameters.AddWithValue("$dsj", decksJson);
+        dCmd.Parameters.AddWithValue("$aid", activeDeckId);
         dCmd.Parameters.AddWithValue("$now", now);
         dCmd.ExecuteNonQuery();
     }
@@ -270,13 +276,21 @@ app.MapPut("/api/state", async (HttpRequest req) =>
         }
     }
 
-    if (body.Deck != null)
+    if (body.Deck != null || body.Decks != null)
     {
+        var deckList = body.Deck?.Take(20).ToList() ?? DefaultStarterDeck();
+        var decksJson = body.Decks != null
+            ? JsonSerializer.Serialize(body.Decks.Take(8).ToList())
+            : JsonSerializer.Serialize(new[] { new { id = "deck-starter", name = "Écurie Départ", icon = "🐴", cards = deckList } });
+        var activeDeckId = !string.IsNullOrWhiteSpace(body.ActiveDeckId) ? body.ActiveDeckId : "deck-starter";
+
         using var dCmd = conn.CreateCommand();
         dCmd.Transaction = tx;
-        dCmd.CommandText = "INSERT OR REPLACE INTO user_decks (user_id, deck_json, updated_at) VALUES ($uid, $dj, $now)";
+        dCmd.CommandText = "INSERT OR REPLACE INTO user_decks (user_id, deck_json, decks_json, active_deck_id, updated_at) VALUES ($uid, $dj, $dsj, $aid, $now)";
         dCmd.Parameters.AddWithValue("$uid", user.Value.Id);
-        dCmd.Parameters.AddWithValue("$dj", JsonSerializer.Serialize(body.Deck.Take(20).ToList()));
+        dCmd.Parameters.AddWithValue("$dj", JsonSerializer.Serialize(deckList));
+        dCmd.Parameters.AddWithValue("$dsj", decksJson);
+        dCmd.Parameters.AddWithValue("$aid", activeDeckId);
         dCmd.Parameters.AddWithValue("$now", DateTime.UtcNow.ToString("O"));
         dCmd.ExecuteNonQuery();
     }
@@ -356,11 +370,25 @@ static void InitDatabase(string cs)
         CREATE TABLE IF NOT EXISTS user_decks (
             user_id INTEGER PRIMARY KEY,
             deck_json TEXT NOT NULL,
+            decks_json TEXT,
+            active_deck_id TEXT,
             updated_at TEXT NOT NULL,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
     ";
     cmd.ExecuteNonQuery();
+
+    // Migration douce pour les bases existantes sans decks_json / active_deck_id
+    foreach (var col in new[] { "decks_json TEXT", "active_deck_id TEXT" })
+    {
+        try
+        {
+            using var alter = conn.CreateCommand();
+            alter.CommandText = $"ALTER TABLE user_decks ADD COLUMN {col};";
+            alter.ExecuteNonQuery();
+        }
+        catch { /* colonne déjà présente */ }
+    }
 }
 
 static (string Hash, string Salt) HashPassword(string password)
@@ -436,15 +464,27 @@ static object LoadUserState(SqliteConnection conn, long userId)
     }
 
     var deck = DefaultStarterDeck();
+    List<DeckEntry>? decks = null;
+    string? activeDeckId = null;
     using (var dCmd = conn.CreateCommand())
     {
-        dCmd.CommandText = "SELECT deck_json FROM user_decks WHERE user_id = $uid";
+        dCmd.CommandText = "SELECT deck_json, decks_json, active_deck_id FROM user_decks WHERE user_id = $uid";
         dCmd.Parameters.AddWithValue("$uid", userId);
-        var rawDeck = dCmd.ExecuteScalar() as string;
-        if (!string.IsNullOrEmpty(rawDeck))
+        using var r = dCmd.ExecuteReader();
+        if (r.Read())
         {
-            var parsed = JsonSerializer.Deserialize<List<string>>(rawDeck);
-            if (parsed != null) deck = parsed;
+            var rawDeck = r.IsDBNull(0) ? null : r.GetString(0);
+            if (!string.IsNullOrEmpty(rawDeck))
+            {
+                var parsed = JsonSerializer.Deserialize<List<string>>(rawDeck);
+                if (parsed != null) deck = parsed;
+            }
+            var rawDecks = r.IsDBNull(1) ? null : r.GetString(1);
+            if (!string.IsNullOrEmpty(rawDecks))
+            {
+                decks = JsonSerializer.Deserialize<List<DeckEntry>>(rawDecks, Program.JsonOpts);
+            }
+            activeDeckId = r.IsDBNull(2) ? null : r.GetString(2);
         }
     }
 
@@ -468,6 +508,8 @@ static object LoadUserState(SqliteConnection conn, long userId)
     {
         collection,
         deck,
+        decks,
+        activeDeckId,
         stats = new { packsOpened, battlesPlayed, battlesWon },
         muted
     };
@@ -496,7 +538,8 @@ static partial class Program
     public static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 }
 
+record DeckEntry(string Id, string Name, string Icon, List<string> Cards);
 record StatsPayload(int PacksOpened, int BattlesPlayed, int BattlesWon);
-record RegisterRequest(string Username, string Password, Dictionary<string, int>? InitialCollection, List<string>? InitialDeck, StatsPayload? InitialStats, bool Muted);
+record RegisterRequest(string Username, string Password, Dictionary<string, int>? InitialCollection, List<string>? InitialDeck, List<DeckEntry>? InitialDecks, string? InitialActiveDeckId, StatsPayload? InitialStats, bool Muted);
 record LoginRequest(string Username, string Password);
-record StatePayload(Dictionary<string, int>? Collection, List<string>? Deck, StatsPayload? Stats, bool Muted);
+record StatePayload(Dictionary<string, int>? Collection, List<string>? Deck, List<DeckEntry>? Decks, string? ActiveDeckId, StatsPayload? Stats, bool Muted);

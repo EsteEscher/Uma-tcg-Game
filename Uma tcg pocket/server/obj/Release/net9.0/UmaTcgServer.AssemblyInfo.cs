@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("UmaTcgServer")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ae69b35187a3be8651de374b56deca35e991e1fa")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+4f66c8df5e508b9ce0c59a7cc132557739829530")]
 [assembly: System.Reflection.AssemblyProductAttribute("UmaTcgServer")]
 [assembly: System.Reflection.AssemblyTitleAttribute("UmaTcgServer")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
